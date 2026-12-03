@@ -1,51 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { addToList, anonymousPage, APP_NAME, createHousehold, createRecipe, stockUp } from './helpers';
+import { anonymousPage, APP_NAME, createHousehold } from './helpers';
 
 /** The pages of a household with something in it, and the profile. */
 async function pagesOf(page: Page) {
   const { group } = await createHousehold(page.request);
-  const recipe = await createRecipe(page.request, group.id);
-  await createRecipe(page.request, group.id, { title: 'Ofengemüse mit Kichererbsen und Zitronenjoghurt', tags: ['vegan'], cook_minutes: 45 });
-  for (const text of ['2 l Milch', 'Vollkornknäckebrot mit Sesam', '500 g Mehl']) await addToList(page.request, group.id, text);
-  const flour = await stockUp(page.request, group.id, '1 kg Mehl', { best_before: '2027-03-01' });
-  await stockUp(page.request, group.id, '1 l Vollmilch', { best_before: '2026-01-02' });
+  // A child without an account, with an open personal link
+  const added = await page.request.post(`/api/v1/groups/${group.id}/members`, { data: { display_name: 'Emma' } });
+  expect(added.status()).toBe(201);
+  const child = ((await added.json()) as { members: { user_id: number; display_name: string }[] }).members.find((m) => m.display_name === 'Emma')!;
+  expect((await page.request.post(`/api/v1/groups/${group.id}/members/${child.user_id}/invite`)).status()).toBe(201);
   const g = `/g/${group.id}`;
-  // A week with a recipe, a note and something that runs out soon
-  const { today } = (await (await page.request.get(`/api/v1/groups/${group.id}/plan`)).json()) as { today: string };
-  for (const data of [{ kind: 'recipe', recipe_id: recipe.id }, { kind: 'note', note: 'Auswärts' }]) {
-    expect((await page.request.post(`/api/v1/groups/${group.id}/plan/entries`, { data: { day: today, ...data } })).status()).toBe(201);
-  }
-  await stockUp(page.request, group.id, '200 g Spinat', { best_before: today });
-  // Someone who must not eat eggs: the recipe and the list say so
-  const child = (await (await page.request.post(`/api/v1/groups/${group.id}/eaters`, { data: { name: 'Emma' } })).json()) as { id: number };
-  await page.request.put(`/api/v1/groups/${group.id}/eaters/${child.id}/dislikes`, {
-    data: { items: [{ food_group: 'eggs', level: 'allergy' }, { food_group: 'onions' }] },
-  });
-  return [
-    `${g}/recipes`,
-    `${g}/recipes/${recipe.id}`,
-    `${g}/recipes/${recipe.id}/edit`,
-    `${g}/recipes/${recipe.id}/cook`,
-    `${g}/recipes/new`,
-    `${g}/recipes/import`,
-    `${g}/recipes/import?tab=app`,
-    `${g}/shopping`,
-    `${g}/shopping/aisles`,
-    `${g}/plan`,
-    `${g}/plan/meals`,
-    `${g}/plan/shopping`,
-    `${g}/pantry`,
-    `${g}/pantry/${flour}`,
-    `${g}/pantry/inventory`,
-    `${g}/pantry/places`,
-    `${g}/shopping/put-away`,
-    `${g}/household`,
-    `${g}/household/kitchen`,
-    `${g}/household/kitchen?tab=units`,
-    `${g}/household/eaters`,
-    '/profile',
-  ];
+  return [`${g}/today`, `${g}/lists`, `${g}/distribution`, `${g}/household`, '/profile'];
 }
 
 async function open(page: Page, path: string) {
@@ -85,33 +51,32 @@ test('every page fits a window 320 px wide without scrolling sideways', async ({
 });
 
 test('the window title follows the page, the navigation follows the width', async ({ page }) => {
-  const [recipes] = await pagesOf(page);
-  await open(page, recipes);
-  await expect(page).toHaveTitle(`Rezepte · ${APP_NAME}`);
+  const [today] = await pagesOf(page);
+  await open(page, today);
+  await expect(page).toHaveTitle(`Heute · ${APP_NAME}`);
 
   const navigation = page.getByRole('navigation', { name: 'Bereiche' });
   const position = () => navigation.evaluate((element) => getComputedStyle(element).position);
   // Phone and tablet: at the bottom, within reach of the thumb; wide window: in the top bar
   await page.setViewportSize({ width: 390, height: 800 });
-  await open(page, recipes);
+  await open(page, today);
   expect(await position()).toBe('fixed');
-  await expect(navigation.getByRole('link')).toHaveText(['Plan', 'Rezepte', 'Einkauf', 'Vorrat']);
-  await expect(navigation.getByRole('link', { name: 'Rezepte' })).toHaveAttribute('aria-current', 'page');
+  await expect(navigation.getByRole('link')).toHaveText(['Heute', 'Listen', 'Verteilung', 'Haushalt']);
+  await expect(navigation.getByRole('link', { name: 'Heute' })).toHaveAttribute('aria-current', 'page');
   await page.setViewportSize({ width: 1000, height: 800 });
   expect(await position()).toBe('static');
 });
 
-test('a household opens with its week; an unknown one says so', async ({ page }) => {
-  const [recipes] = await pagesOf(page);
-  const plan = recipes.replace('/recipes', '/plan');
-  await page.goto(recipes.replace('/recipes', ''));
-  await expect(page).toHaveURL(new RegExp(`${plan}$`));
+test('a household opens with what is due; an unknown one says so', async ({ page }) => {
+  const [today] = await pagesOf(page);
+  await page.goto(today.replace('/today', ''));
+  await expect(page).toHaveURL(new RegExp(`${today}$`));
   // The start page remembers the household opened last
   await page.goto('/');
-  await expect(page).toHaveURL(new RegExp(`${plan}$`));
+  await expect(page).toHaveURL(new RegExp(`${today}$`));
 
-  await page.goto('/g/999999/recipes');
+  await page.goto('/g/999999/today');
   await expect(page.getByText('Diesen Haushalt gibt es nicht')).toBeVisible();
   await page.getByRole('link', { name: 'Zur Startseite' }).click();
-  await expect(page).toHaveURL(new RegExp(`${plan}$`));
+  await expect(page).toHaveURL(new RegExp(`${today}$`));
 });

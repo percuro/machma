@@ -40,7 +40,7 @@ class CsrfMiddlewareTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.previous = {k: os.environ.get(k) for k in ("CSRF_PROTECTION", "CORS_ORIGINS", "PUBLIC_URL")}
         os.environ["CSRF_PROTECTION"] = "true"
-        os.environ["PUBLIC_URL"] = "https://kitchen.example.org"
+        os.environ["PUBLIC_URL"] = "https://chores.example.org"
         os.environ["CORS_ORIGINS"] = ""
 
     async def asyncTearDown(self):
@@ -72,9 +72,9 @@ class CsrfMiddlewareTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self._call("PUT", {}), 403)
         self.assertEqual(await self._call("PUT", {"X-App-CSRF": "1"}), 403)
         self.assertEqual(await self._call("PUT", {"X-App-CSRF": "1", "Origin": "https://evil.example"}), 403)
-        self.assertEqual(await self._call("PUT", {"X-App-CSRF": "1", "Origin": "https://kitchen.example.org"}), 200)
+        self.assertEqual(await self._call("PUT", {"X-App-CSRF": "1", "Origin": "https://chores.example.org"}), 200)
         self.assertEqual(
-            await self._call("PUT", {"X-App-CSRF": "1", "Referer": "https://kitchen.example.org/history"}),
+            await self._call("PUT", {"X-App-CSRF": "1", "Referer": "https://chores.example.org/history"}),
             200,
         )
 

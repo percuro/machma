@@ -79,10 +79,10 @@ def get_database_url() -> str:
 
 
 def get_public_url() -> str:
-    """External base URL, e.g. https://kitchen.example.org (no path)."""
+    """External base URL, e.g. https://chores.example.org (no path)."""
     value = _env("PUBLIC_URL").rstrip("/")
     if not value:
-        raise ConfigError("PUBLIC_URL is not set, e.g. PUBLIC_URL=https://kitchen.example.org")
+        raise ConfigError("PUBLIC_URL is not set, e.g. PUBLIC_URL=https://chores.example.org")
     parts = urlsplit(value)
     if parts.scheme not in {"http", "https"} or not parts.netloc:
         raise ConfigError(f"PUBLIC_URL must start with http:// or https:// (got {value!r})")

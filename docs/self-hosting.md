@@ -5,9 +5,9 @@ You need a Linux host with Docker and Docker Compose, a domain name pointing to 
 ## Install
 
 ```bash
-mkdir kochma && cd kochma
-curl -fsSLO https://raw.githubusercontent.com/percuro/kochma/main/compose.yaml
-echo "PUBLIC_URL=https://kitchen.example.org" > .env
+mkdir mochma && cd mochma
+curl -fsSLO https://raw.githubusercontent.com/percuro/mochma/main/compose.yaml
+echo "PUBLIC_URL=https://chores.example.org" > .env
 docker compose up -d
 docker compose logs app
 ```
@@ -15,7 +15,7 @@ docker compose logs app
 The log shows a block like this while no account exists:
 
 ```
-No account exists yet. Open https://kitchen.example.org/setup and enter this setup token:
+No account exists yet. Open https://chores.example.org/setup and enter this setup token:
 
     3pX…
 
@@ -38,7 +38,7 @@ The container listens on `127.0.0.1:8000` only. Put one of the following reverse
 On the host, `/etc/caddy/Caddyfile`:
 
 ```
-kitchen.example.org {
+chores.example.org {
     reverse_proxy 127.0.0.1:8000
 }
 ```
@@ -50,7 +50,7 @@ Or as part of the same Compose project – remove the `ports:` section of the ap
     image: caddy:2
     restart: unless-stopped
     ports: ["80:80", "443:443"]
-    command: caddy reverse-proxy --from kitchen.example.org --to app:8000
+    command: caddy reverse-proxy --from chores.example.org --to app:8000
     volumes:
       - caddy_data:/data
 volumes:
@@ -64,15 +64,15 @@ Labels on the `app` service (remove `ports:`; the app must share a network with 
 ```yaml
     labels:
       - traefik.enable=true
-      - traefik.http.routers.kochma.rule=Host(`kitchen.example.org`)
-      - traefik.http.routers.kochma.entrypoints=websecure
-      - traefik.http.routers.kochma.tls.certresolver=letsencrypt
-      - traefik.http.services.kochma.loadbalancer.server.port=8000
+      - traefik.http.routers.mochma.rule=Host(`chores.example.org`)
+      - traefik.http.routers.mochma.entrypoints=websecure
+      - traefik.http.routers.mochma.tls.certresolver=letsencrypt
+      - traefik.http.services.mochma.loadbalancer.server.port=8000
 ```
 
 ### Nginx Proxy Manager
 
-Add a proxy host for `kitchen.example.org` → scheme `http`, forward host `127.0.0.1` (or the app's container name if NPM shares a Docker network with it), port `8000`; request a Let's Encrypt certificate and enable "Force SSL". To share a network, add a `compose.override.yaml` next to `compose.yaml`:
+Add a proxy host for `chores.example.org` → scheme `http`, forward host `127.0.0.1` (or the app's container name if NPM shares a Docker network with it), port `8000`; request a Let's Encrypt certificate and enable "Force SSL". To share a network, add a `compose.override.yaml` next to `compose.yaml`:
 
 ```yaml
 services:
@@ -106,43 +106,34 @@ Going back to an older release is only possible by restoring a backup.
 Release images are signed with [cosign](https://docs.sigstore.dev/) by the release workflow (keyless, no key to manage) and carry a build provenance attestation:
 
 ```bash
-cosign verify ghcr.io/percuro/kochma:0.1.0 \
-  --certificate-identity-regexp '^https://github.com/percuro/kochma/.github/workflows/release.yml@refs/tags/v' \
+cosign verify ghcr.io/percuro/mochma:0.1.0 \
+  --certificate-identity-regexp '^https://github.com/percuro/mochma/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-gh attestation verify oci://ghcr.io/percuro/kochma:0.1.0 --repo percuro/kochma
+gh attestation verify oci://ghcr.io/percuro/mochma:0.1.0 --repo percuro/mochma
 ```
 
 This needs cosign 3 or newer: the signatures are stored in the newer Sigstore bundle format, and cosign 2 answers "no signatures found".
 
 ## Backup and restore
 
-All data is on the `data` volume: one SQLite file and, next to it, the directory `photos` with the recipe photos. A backup needs both. Create a consistent plain-SQL dump of the database while the app is running:
+All data is on the `data` volume: one SQLite file. Create a consistent plain-SQL dump of the database while the app is running:
 
 ```bash
-docker compose exec -T app python -m app.cli.dump_sql > kochma.sql
+docker compose exec -T app python -m app.cli.dump_sql > mochma.sql
 ```
 
 The dump is uncompressed on purpose so that deduplicating backup tools such as restic or borg store only the changes. Example nightly cron job with restic:
 
 ```cron
-30 3 * * * cd /srv/kochma && restic backup --stdin-filename kochma.sql --stdin-from-command -- docker compose exec -T app python -m app.cli.dump_sql
+30 3 * * * cd /srv/mochma && restic backup --stdin-filename mochma.sql --stdin-from-command -- docker compose exec -T app python -m app.cli.dump_sql
 ```
-
-The photos are plain files that never change once written (a new photo is a new file), so they can be copied while the app runs:
-
-```bash
-docker compose cp app:/data/photos ./photos-backup
-```
-
-or back up the volume's `photos` directory directly with your backup tool. Take the photos after the dump: a photo without its row is removed by the app's cleanup, a row without its photo would be a hole.
 
 Restore into an empty data volume (the command refuses to overwrite an existing database):
 
 ```bash
 docker compose stop app
 docker compose run --rm --no-deps app sh -c 'mv /data/app.db /data/app.db.before-restore 2>/dev/null; rm -f /data/app.db-wal /data/app.db-shm'
-docker compose run --rm --no-deps -T app python -m app.cli.restore_sql < kochma.sql
-docker compose cp ./photos-backup/. app:/data/photos
+docker compose run --rm --no-deps -T app python -m app.cli.restore_sql < mochma.sql
 docker compose up -d
 ```
 
@@ -150,7 +141,7 @@ Test a restore now and then; a backup you never restored is a hope, not a backup
 
 ## Account management
 
-Accounts are normally created through invitation links: group admins invite people into their group, instance admins can invite people without a group and create password-reset links on the administration page (profile → *Instance administration*). With `REGISTRATION=open`, people can also register themselves. With your own OpenID Connect provider, people can log in there instead of with a kochma password: through an invitation, the registration, by linking their account on the profile page, or automatically; see [Login through your own provider](oidc.md). Everyone can change their password, see and log out their devices, download their data and delete their account on the profile page.
+Accounts are normally created through invitation links: group admins invite people into their group, instance admins can invite people without a group and create password-reset links on the administration page (profile → *Instance administration*). With `REGISTRATION=open`, people can also register themselves. With your own OpenID Connect provider, people can log in there instead of with a mochma password: through an invitation, the registration, by linking their account on the profile page, or automatically; see [Login through your own provider](oidc.md). Everyone can change their password, see and log out their devices, download their data and delete their account on the profile page.
 
 From the command line:
 

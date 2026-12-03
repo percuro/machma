@@ -24,17 +24,17 @@ class ConfigTest(unittest.TestCase):
             config.validate()
 
     def test_public_url_validation(self):
-        for bad in ("kitchen.example.org", "ftp://x.org", "https://x.org/sub"):
+        for bad in ("chores.example.org", "ftp://x.org", "https://x.org/sub"):
             with self.env(PUBLIC_URL=bad), self.assertRaises(config.ConfigError):
                 config.get_public_url()
-        with self.env(PUBLIC_URL="https://kitchen.example.org/"):
-            self.assertEqual(config.get_public_url(), "https://kitchen.example.org")
+        with self.env(PUBLIC_URL="https://chores.example.org/"):
+            self.assertEqual(config.get_public_url(), "https://chores.example.org")
 
     def test_secure_defaults(self):
-        with self.env(PUBLIC_URL="https://kitchen.example.org"):
+        with self.env(PUBLIC_URL="https://chores.example.org"):
             self.assertTrue(config.csrf_enabled())
             self.assertTrue(config.cookie_secure())
-            self.assertEqual(config.get_allowed_origins(), ["https://kitchen.example.org"])
+            self.assertEqual(config.get_allowed_origins(), ["https://chores.example.org"])
         with self.env(PUBLIC_URL="http://localhost:8000"):
             self.assertFalse(config.cookie_secure())
         with self.env(
@@ -91,7 +91,7 @@ class ConfigTest(unittest.TestCase):
             "COOKIE_SAMESITE": "lox",
         }
         for name, value in cases.items():
-            with self.subTest(name=name), self.env(PUBLIC_URL="https://kitchen.example.org", **{name: value}):
+            with self.subTest(name=name), self.env(PUBLIC_URL="https://chores.example.org", **{name: value}):
                 with self.assertRaises(config.ConfigError) as caught:
                     config.validate()
                 self.assertIn(name, str(caught.exception))
@@ -110,7 +110,7 @@ class ConfigTest(unittest.TestCase):
         with self.env(COOKIE_SAMESITE="Strict", SESSION_ABSOLUTE_HOURS="12"):
             self.assertEqual(config.get_cookie_samesite(), "strict")
             self.assertEqual(config.get_session_absolute_hours(), 12)
-        with self.env(PUBLIC_URL="https://kitchen.example.org", PUSH="off"):
+        with self.env(PUBLIC_URL="https://chores.example.org", PUSH="off"):
             self.assertIsNone(config.get_push_settings())
 
 

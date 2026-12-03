@@ -28,7 +28,7 @@ async function created<T>(response: Awaited<ReturnType<APIRequestContext['post']
 
 /** A new household; the e2e account is its admin. */
 export async function createHousehold(request: APIRequestContext) {
-  const group = await created<Group>(await request.post('/api/v1/groups', { data: { name: uniqueName('Haushalt'), language: 'de' } }));
+  const group = await created<Group>(await request.post('/api/v1/groups', { data: { name: uniqueName('Haushalt') } }));
   return { group, me: group.members[0].user_id };
 }
 
@@ -173,81 +173,4 @@ export const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'
 export async function axeViolations(page: Page, label: string): Promise<string[]> {
   const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return result.violations.map((v) => `${label}: ${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')}`);
-}
-
-export interface Recipe {
-  id: number;
-  title: string;
-  ingredients: { id: number; product: { id: number; name: string } }[];
-}
-
-export const SHAKSHUKA = {
-  title: 'Shakshuka',
-  description: 'Eier in würziger Tomatensauce.',
-  servings: 4,
-  prep_minutes: 10,
-  cook_minutes: 25,
-  tags: ['vegetarisch', 'Pfanne'],
-  ingredients: [
-    { text: '2 EL Olivenöl' },
-    { text: '1 Zwiebel, gewürfelt' },
-    { text: '800 g Tomaten' },
-    { text: '1/3 Tasse Reis' },
-    { text: '4 Eier', section: 'Zum Schluss' },
-  ],
-  steps: ['Zwiebel im Öl anschwitzen.', 'Tomaten zugeben und 15 Minuten köcheln lassen.', 'Eier hineinschlagen und stocken lassen.'],
-};
-
-export async function createRecipe(request: APIRequestContext, groupId: number, data: object = SHAKSHUKA) {
-  return created<Recipe>(await request.post(`/api/v1/groups/${groupId}/recipes`, { data }));
-}
-
-export interface ShoppingItem {
-  id: number;
-  product: { id: number; name: string };
-  amount: string | null;
-  checked: boolean;
-  version: number;
-  aisle_id: number | null;
-  stocked: boolean;
-}
-
-export async function addToList(request: APIRequestContext, groupId: number, text: string) {
-  return created<ShoppingItem>(await request.post(`/api/v1/groups/${groupId}/shopping`, { data: { text } }));
-}
-
-export async function shoppingList(request: APIRequestContext, groupId: number): Promise<ShoppingItem[]> {
-  const response = await request.get(`/api/v1/groups/${groupId}/shopping`);
-  return ((await response.json()) as { items: ShoppingItem[] }).items;
-}
-
-/** A PNG to use as a photo: a picture of a coloured page, made by the browser under test. */
-export async function samplePhoto(browser: Browser): Promise<Buffer> {
-  // One pixel per point, whatever device the project emulates: the photo is 640 × 480
-  const context = await browser.newContext({ viewport: { width: 640, height: 480 }, deviceScaleFactor: 1 });
-  const page = await context.newPage();
-  await page.setContent('<body style="margin:0;background:linear-gradient(135deg,#b5432a,#f6cf7a)"></body>');
-  const png = await page.screenshot();
-  await context.close();
-  return png;
-}
-
-export interface PantryProduct {
-  product: { id: number; name: string };
-  total: string | null;
-  present: boolean;
-  version: number;
-  entries: { id: number; amount: string | null; best_before: string | null; location_id: number | null }[];
-}
-
-/** Book something into the pantry ("1 kg Mehl"); returns the product's id. */
-export async function stockUp(request: APIRequestContext, groupId: number, text: string, fields: object = {}): Promise<number> {
-  const response = await request.post(`/api/v1/groups/${groupId}/pantry/purchase`, { data: { text, ...fields } });
-  expect(response.status(), await response.text()).toBe(200);
-  return ((await response.json()) as { product_id: number }).product_id;
-}
-
-export async function stockOf(request: APIRequestContext, groupId: number, productId: number): Promise<PantryProduct> {
-  const response = await request.get(`/api/v1/groups/${groupId}/pantry/products/${productId}`);
-  return (await response.json()) as PantryProduct;
 }

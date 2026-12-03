@@ -27,12 +27,9 @@ COPY backend/alembic.ini .
 COPY backend/alembic ./alembic
 COPY backend/app ./app
 COPY brand.json ./brand.json
-# The recipe catalogue's search index, built once from app/data/catalog.jsonl.gz (no network)
-RUN python -m app.cli.catalog index app/data/catalog.jsonl.gz /app/catalog.sqlite
-ENV CATALOG_INDEX=/app/catalog.sqlite
 COPY --from=frontend /src/dist ./frontend
 
-# /data holds the SQLite database and the photos; a named volume inherits these permissions
+# /data holds the SQLite database; a named volume inherits these permissions
 RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app \
     && install -d -o 10001 -g 10001 -m 700 /data

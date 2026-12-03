@@ -1,6 +1,6 @@
 """Offline drafts are sent with an Idempotency-Key: sending one twice saves it once.
 
-No route creates entries yet, so this tests the service the shopping list will use.
+No route creates entries yet, so this tests the service the tasks will use.
 """
 
 import unittest
@@ -48,7 +48,7 @@ class IdempotencyTest(GroupSetupMixin, unittest.TestCase):
     def test_key_reused_for_something_else(self):
         idempotency.commit(self.ctx, KEY, "item", 41)
         with self.assertRaises(AppError) as raised:
-            idempotency.previous(self.ctx, KEY, "recipe")
+            idempotency.previous(self.ctx, KEY, "task")
         self.assertEqual(raised.exception.code, "idempotency_key_reused")
 
     def test_keys_belong_to_one_person_in_one_household(self):

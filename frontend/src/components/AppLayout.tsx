@@ -124,7 +124,7 @@ function NavItem({ to, icon, children }: { to: string; icon: ReactNode; children
 }
 
 /**
- * The window title follows the heading of the page ("Recipes · <name>"): an installed
+ * The window title follows the heading of the page ("Today · <name>"): an installed
  * app shows it in its window and in the task switcher, a browser in its tab.
  *
  * After a change of page (not on the first load, not after a redirect) the focus moves to the

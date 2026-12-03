@@ -41,24 +41,12 @@ describe('restoreCache', () => {
 });
 
 describe('isKept', () => {
-  it('keeps the account, the household, its recipes and the shopping list', () => {
-    for (const key of [['me'], ['group', 1, ''], ['group', 1, '/recipes'], ['group', 1, '/recipes/12'], ['group', 1, '/shopping'], ['group', 1, '/aisles']]) {
+  it('keeps the account, the household and its board', () => {
+    for (const key of [['me'], ['group', 1, ''], ['group', 1, '/board']]) {
       expect(isKept(key), key.join(' ')).toBe(true);
     }
-    for (const key of [['group', 1, '/audit'], ['group', 1, '/products'], ['group', 1, 'parse', ['1 x']], ['group', 1, '/recipes/12/x'], ['meta']]) {
+    for (const key of [['group', 1, '/audit'], ['group', 1, '/distribution'], ['group', 1, '/board/x'], ['meta']]) {
       expect(isKept(key), key.join(' ')).toBe(false);
     }
-  });
-
-  it('keeps the meal plan of the weeks that were opened', () => {
-    for (const path of ['/plan', '/plan?week=2026-11-30', '/plan/suggestions', '/meal-slots']) {
-      expect(isKept(['group', 1, path]), path).toBe(true);
-    }
-    expect(isKept(['group', 1, '/plan?week=x'])).toBe(false);
-  });
-
-  it('keeps the known barcodes, not single lookups', () => {
-    expect(isKept(['group', 1, '/barcodes'])).toBe(true);
-    expect(isKept(['group', 1, '/barcodes/4006381333931'])).toBe(false);
   });
 });

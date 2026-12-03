@@ -1,6 +1,5 @@
 """Test environment: in-memory SQLite, fixed clock, TestClients with logged-in users."""
 
-import tempfile
 from datetime import date
 from pathlib import Path
 from unittest import mock
@@ -67,16 +66,6 @@ TEST_ENV = {
     "TERMS_URL": "",
     "REGISTRATION": "",
     "SECURITY_LOG_DAYS": "",
-    # Recipes: no outgoing requests unless a test replaces safe_fetch
-    "URL_IMPORT": "",
-    "IMPORT_ALLOWED_HOSTS": "",
-    "MAX_PHOTO_KB": "",
-    # The model: off unless a test brings a key and replaces the client (tests/test_ai_import.py)
-    "ANTHROPIC_API_KEY": "",
-    "ANTHROPIC_API_KEY_FILE": "",
-    "AI_MODEL": "",
-    "AI_EFFORT": "",
-    "AI_IMPORTS_PER_DAY": "",
 }
 HEADERS = {"X-App-CSRF": "1", "Origin": TEST_ORIGIN}
 
@@ -84,9 +73,7 @@ HEADERS = {"X-App-CSRF": "1", "Origin": TEST_ORIGIN}
 class ApiTestEnvironment:
     def __init__(self, today: date = date(2026, 11, 24)):
         self.today = today
-        # Photos go to a directory of their own, removed with the environment
-        self._photos = tempfile.TemporaryDirectory()
-        self._env = mock.patch.dict("os.environ", {**TEST_ENV, "PHOTOS_DIR": self._photos.name})
+        self._env = mock.patch.dict("os.environ", TEST_ENV)
         self._env.start()
         self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
         configure_sqlite(self.engine)
@@ -134,7 +121,6 @@ class ApiTestEnvironment:
         app.dependency_overrides.clear()
         self.engine.dispose()
         self._env.stop()
-        self._photos.cleanup()
 
 
 def token_of(url: str) -> str:

@@ -1,18 +1,15 @@
 /**
  * What the app needs without a connection is kept on this device and restored when the app
- * starts: the account, the household with its members, the recipes that were opened (to cook
- * from in a kitchen without a signal), the shopping list (for the shop) and the pantry.
+ * starts: the account, the household with its members, and its board (lists and tasks), so
+ * something can be ticked off in a cellar without a signal.
  */
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { Me } from './types';
 
 export const CACHE_KEY = 'app:cache';
 const VERSION = 2;
-// The household, its recipes (the list and every recipe that was opened), the shopping list, the pantry
-// the meal plan (the weeks that were opened) and the barcodes the household knows, to book a pack in without a
-// connection
-const GROUP_PATHS =
-  /^(|\/recipes(\/\d+)?|\/shopping|\/aisles|\/pantry|\/locations|\/units|\/plan(\?week=\d{4}-\d{2}-\d{2})?|\/plan\/suggestions|\/meal-slots|\/barcodes)$/;
+// The household and its board (every list and task with what is due)
+const GROUP_PATHS = /^(|\/board)$/;
 
 interface Saved {
   v: number;

@@ -1,6 +1,6 @@
 /**
  * A queue of actions kept on the device: shown at once, sent in the order they were done as
- * soon as the server can be reached. The shopping list and the pantry each have one.
+ * soon as the server can be reached. Ticking off tasks has one.
  *
  * Every action has a random id that goes along as Idempotency-Key: if a request arrived but its
  * answer got lost, sending it again does not do it twice. An action the server refuses (not a

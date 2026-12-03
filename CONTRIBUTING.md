@@ -5,7 +5,7 @@ Thanks for your interest! Bug reports, ideas and pull requests are welcome.
 ## Before you start
 
 - For larger changes, open an issue or discussion first so we can agree on the approach.
-- The product idea is deliberately focused: what a household does every day (ticking off the shopping list, cooking from a recipe, taking something from the pantry) must stay quick on a phone. Ask in an issue before building something large.
+- The product idea is deliberately focused: what a household does every day (seeing what is due, ticking it off, handing a chore on) must stay quick on a phone. Ask in an issue before building something large.
 - Read [docs/development.md](docs/development.md) to set up the backend, frontend and tests.
 
 ## Pull requests

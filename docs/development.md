@@ -11,11 +11,7 @@ Dockerfile  single image: builds the frontend, serves it and the API (/api) with
 |---|---|
 | `backend/app/services/access.py` | `GroupContext`: the logged-in person in one household; every route of a household starts from it |
 | `backend/app/errors.py` | `AppError`: every intended error has a stable `code` and `params` |
-| `backend/app/services/ingredient_parser.py`, `unit_catalog.py` | How a line like "200 g flour, sifted" becomes amount, unit, product and note |
-| `backend/app/services/quantity.py`, `frontend/src/lib/fraction.ts` | Amounts are exact fractions ("3/2"), never floats |
-| `backend/app/services/safe_fetch.py` | The only place that fetches an address a person names |
-| `backend/app/services/recipe_ai.py` | The only place that talks to a model: the instructions it gets, the shape it fills in, every way it can fail |
-| `frontend/src/lib/shopping-outbox.ts` | The queue that keeps the shopping list working offline |
+| `frontend/src/lib/outbox.ts` | The queue that keeps ticking off working offline |
 | `frontend/src/i18n/de.ts`, `en.ts` | All interface texts, including those for error codes |
 | `frontend/src/lib/format.ts` | Formatting by language |
 | `brand.json` | Product name, read by the interface, the server and the tests (see [renaming.md](renaming.md)) |
@@ -84,7 +80,7 @@ docker run -d --name app-e2e --network host -e PUBLIC_URL=http://localhost:8000 
 E2E_OIDC=1 E2E_BASE_URL=http://localhost:8000 npx playwright test
 ```
 
-Without `E2E_OIDC=1` they are skipped. The tests of the import from a web address serve a recipe page on `localhost:8765` themselves; the instance may only fetch it when started with `-e IMPORT_ALLOWED_HOSTS=localhost` on the host network. Set `E2E_IMPORT=1` then; without it they are skipped. The tests of the import by photo and text (`ai-import.spec.ts`) start a stand-in for the Anthropic API on `localhost:8766`; start the instance with `-e ANTHROPIC_API_KEY=test -e ANTHROPIC_BASE_URL=http://localhost:8766` and set `E2E_AI=1`. The barcode tests (`barcodes.spec.ts`) start a stand-in for Open Food Facts on `localhost:8767`; start the instance with `-e BARCODE_LOOKUP_URL=http://localhost:8767` (and `IMPORT_ALLOWED_HOSTS=localhost`) and set `E2E_BARCODE=1`. They type the number under the barcode; the camera is not part of an automated test. The real client library runs in them, only the address differs; what the real model makes of a real photo is not something a test here can tell. The backend unit tests use an in-process fake provider (`backend/tests/oidc_fake.py`).
+Without `E2E_OIDC=1` they are skipped. The backend unit tests use an in-process fake provider (`backend/tests/oidc_fake.py`).
 
 Accessibility: `design.spec.ts` and `accessibility.spec.ts` scan pages and dialogs with axe (WCAG 2.2 AA); see [Accessibility](accessibility.md).
 
@@ -96,14 +92,7 @@ Without Docker, run `uvicorn app.web:application` with `FRONTEND_DIST=../fronten
 
 ### Upgrade test
 
-`e2e/upgrade/local.sh` starts an earlier release, creates data through its API (recipes with a photo, the shopping list, a second member, and the pantry and the meal plan where the release has them), then starts the image of the working tree on the same volume. Every row must be unchanged, the instance must still work, and a dump must restore every row. The old images are built from their git tags (`localhost/app-old:<tag>`) and kept for the next run.
-
-```sh
-e2e/upgrade/local.sh                  # from v0.1.0-rc.2, v0.3.0-rc.1 and the previous release
-e2e/upgrade/local.sh v0.4.0-rc.1      # from one release
-```
-
-It uses port 8010 (`PORT`). CI runs it from the first release and from the previous one. `backend/tests/test_migrations.py` does the same for the migrations alone, in a second: a household in the schema of 0.1, upgraded and downgraded again.
+From the second release on, `e2e/upgrade/` starts an earlier release, creates data through its API, then starts the image of the working tree on the same volume; every row must be unchanged. Until then `backend/tests/test_migrations.py` does the same for the migrations alone.
 
 ## Conventions
 

@@ -102,7 +102,7 @@ class CryptoTest(unittest.TestCase):
         )
 
     def test_only_known_push_services(self):
-        env = {"PUBLIC_URL": "https://kitchen.example.org", "PUSH": "", "PUSH_ALLOWED_HOSTS": "push.example.net"}
+        env = {"PUBLIC_URL": "https://chores.example.org", "PUSH": "", "PUSH_ALLOWED_HOSTS": "push.example.net"}
         with mock.patch.dict("os.environ", env):
             settings = get_push_settings()
         allowed = [

@@ -9,9 +9,9 @@ test('switch the interface to English and back', async ({ page, request }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Profile' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
-  await page.goto(`/g/${group.id}/recipes`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Recipes' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveText(['Plan', 'Recipes', 'Shopping', 'Pantry']);
+  await page.goto(`/g/${group.id}/today`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveText(['Today', 'Lists', 'Shares', 'Household']);
 
   await page.goto('/profile');
   await page.getByLabel('Language').selectOption('');
@@ -21,16 +21,17 @@ test('switch the interface to English and back', async ({ page, request }) => {
   await expect.poll(async () => ((await (await request.get('/api/v1/auth/me')).json()) as { locale: string | null }).locale).toBeNull();
 });
 
-test('household settings: name and time zone', async ({ page, request }) => {
+test('household settings: name, time zone and end of the day', async ({ page, request }) => {
   const { group } = await createHousehold(request);
   await page.goto(`/g/${group.id}/household`);
   await page.getByLabel('Name des Haushalts').fill(`${group.name} neu`);
   await page.getByLabel('Zeitzone').selectOption('Europe/Vienna');
+  await page.getByLabel('Der Tag endet um').selectOption('2');
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Gespeichert' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: `${group.name} neu` })).toBeVisible();
-  const saved = (await (await request.get(`/api/v1/groups/${group.id}`)).json()) as { timezone: string };
-  expect(saved.timezone).toBe('Europe/Vienna');
+  const saved = (await (await request.get(`/api/v1/groups/${group.id}`)).json()) as { timezone: string; day_end_hour: number };
+  expect([saved.timezone, saved.day_end_hour]).toEqual(['Europe/Vienna', 2]);
 
   // The profile lists the household under its new name and leads back to its members
   await page.goto('/profile');
@@ -62,4 +63,22 @@ test('removing a member asks for confirmation', async ({ page, request, browser 
   await row.getByRole('button', { name: 'Austragen' }).click();
   await confirmDialog(page, 'Austragen');
   await expect(row).toContainText('ausgetreten');
+});
+
+test('a person without an account: add, rename and a personal link', async ({ page, request }) => {
+  const { group } = await createHousehold(request);
+  await page.goto(`/g/${group.id}/household`);
+  await page.getByText('Person ohne Zugang hinzufügen').click();
+  await page.getByLabel('Name', { exact: true }).last().fill('Emma');
+  await page.getByRole('button', { name: 'Hinzufügen' }).click();
+  const row = page.locator('li', { hasText: 'Emma' });
+  await expect(row).toContainText('ohne Zugang');
+  await row.getByRole('button', { name: 'Umbenennen' }).click();
+  await row.getByLabel('Name').fill('Emmi');
+  await row.getByRole('button', { name: 'Speichern' }).click();
+  const renamed = page.locator('li', { hasText: 'Emmi' });
+  await expect(renamed).toBeVisible();
+  await renamed.getByRole('button', { name: 'Link zum Übernehmen' }).click();
+  await renamed.getByRole('button', { name: 'Einladungslink erstellen' }).click();
+  await expect(renamed.locator('input[readonly]')).toHaveValue(/\/invite#/);
 });

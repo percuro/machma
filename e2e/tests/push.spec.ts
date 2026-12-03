@@ -31,13 +31,13 @@ test('a test message reaches the device that asked for it', async ({ browser, re
 
   // Which reminders, and when: for every device of the account
   const reminders = bea.page.getByRole('group', { name: 'Welche Erinnerungen' });
-  await reminders.getByLabel('Abends: was für morgen noch fehlt').uncheck();
+  await reminders.getByLabel('Wenn mir jemand eine Aufgabe gibt').uncheck();
   await expect(bea.page.getByText('Gespeichert', { exact: true })).toBeVisible();
-  await reminders.getByLabel('Uhrzeit am Morgen').selectOption('7');
+  await reminders.getByLabel('Uhrzeit').selectOption('6');
   await expect.poll(async () => (await (await bea.context.request.get(`${base}/api/v1/account/notifications`)).json()).settings).toMatchObject({
-    missing: false,
-    morning_hour: 7,
-    expiring: true,
+    assigned: false,
+    digest_hour: 6,
+    digest: true,
   });
   await bea.context.close();
 });

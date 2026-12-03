@@ -1,6 +1,6 @@
 # Design language
 
-kochma shares its design language with [fahrma](https://github.com/percuro/fahrma), a cost tracker for shared cars, and [pomale](https://github.com/percuro/pomale), a habit tracker, by the same author. All three are web apps that have to feel right in a browser tab and as an installed app on a phone's home screen. They share spacing, type, components and behaviour; colours, shapes and one signature element belong to each app alone.
+mochma shares its design language with [fahrma](https://github.com/percuro/fahrma), a cost tracker for shared cars, and [pomale](https://github.com/percuro/pomale), a habit tracker, by the same author. All three are web apps that have to feel right in a browser tab and as an installed app on a phone's home screen. They share spacing, type, components and behaviour; colours, shapes and one signature element belong to each app alone.
 
 The apps follow the ergonomic rules of iOS and Android (target sizes, navigation at the bottom, safe areas, the system font) but imitate neither system's look.
 
@@ -45,7 +45,7 @@ Every colour in the interface is a role. Both apps define the same roles in thei
 
 App frame (`.topbar`, `.brand`, `.appnav`, `.content`), button (`.button` with `.primary`, `.quiet`, `.danger`, `.small`, `.icon`), `.icon-button`, `.link-button`, field (`.field`, `.hint`, `.error`), `.chips` / `.chip`, `.stepper`, `.card` (and `.card.feature`), `.list` / `.row`, `.badge`, `.stats` / `.stat`, `.notice`, `.dialog` (a sheet from the bottom on a phone), `.toast`, `.banner`, tables.
 
-## The character of kochma: aubergine
+## The character of mochma: aubergine
 
 | | |
 |---|---|
@@ -69,12 +69,12 @@ frontend/src/styles/components.css   components                       shared
 frontend/src/styles/utilities.css    helper classes, topmost layer    shared
 frontend/src/styles/tokens.test.ts   contrast test of the theme       shared
 frontend/src/components/Icons.tsx    the icon set                     shared
-frontend/src/styles/theme.css        colour roles, radii of kochma
-frontend/src/styles/app.css          what only kochma has
+frontend/src/styles/theme.css        colour roles, radii of mochma
+frontend/src/styles/app.css          what only mochma has
 frontend/src/app/icon.svg            app icon; `node scripts/icons.mjs` writes public/
 ```
 
-The files marked *shared* are identical in kochma, fahrma and pomale. A change to one of them belongs in all three projects; say so in the pull request and the maintainer carries it over.
+The files marked *shared* are identical in mochma, fahrma and pomale. A change to one of them belongs in all three projects; say so in the pull request and the maintainer carries it over.
 
 Checks: `npm test` (contrast of the theme), and in `e2e/tests/design.spec.ts` an automatic WCAG 2.2 AA scan of the main pages in both colour schemes, no sideways scrolling at 320 px, the window title and the position of the navigation.
 

@@ -27,11 +27,12 @@ for (const scheme of ['light', 'dark'] as const) {
       found.push(...(await axeViolations(page, `/admin ${tab}`)));
     }
 
-    // The household page with an invitation link and the opened part for deleting
+    // The household page with an invitation link, a person without an account and the opened part for deleting
     await page.goto(`/g/${group.id}/household`);
     await heading(page);
     await page.getByRole('button', { name: 'Einladungslink erstellen' }).click();
     await expect(page.locator('input[readonly]')).toBeVisible();
+    await page.getByText('Person ohne Zugang hinzufügen').click();
     await page.locator('details', { has: page.getByRole('heading', { name: 'Haushalt löschen' }) }).getByText('Haushalt löschen').click();
     found.push(...(await axeViolations(page, 'household with a link and the delete form')));
 
@@ -90,7 +91,7 @@ test('the English interface without violations', async ({ page, request }) => {
   expect((await request.patch('/api/v1/auth/me', { data: { locale: 'en' } })).status()).toBe(200);
   try {
     const found: string[] = [];
-    for (const path of [`/g/${group.id}/recipes`, `/g/${group.id}/shopping`, `/g/${group.id}/household`, '/profile', '/admin']) {
+    for (const path of [`/g/${group.id}/today`, `/g/${group.id}/lists`, `/g/${group.id}/household`, '/profile', '/admin']) {
       await page.goto(path);
       await heading(page);
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -104,15 +105,15 @@ test('the English interface without violations', async ({ page, request }) => {
 
 test('after a change of page the focus is at the content and the page is announced', async ({ page, request }) => {
   const { group } = await createHousehold(request);
-  await page.goto(`/g/${group.id}/recipes`);
+  await page.goto(`/g/${group.id}/today`);
   await heading(page);
   // Not on the first load: the browser announces the page itself
   await expect(page.locator('#page-announcer')).toHaveText('');
 
-  await page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Einkauf' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Einkaufsliste' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Listen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Listen' })).toBeVisible();
   await expect(page.locator('main#content')).toBeFocused();
-  await expect(page.locator('#page-announcer')).toHaveText('Einkaufsliste');
+  await expect(page.locator('#page-announcer')).toHaveText('Listen');
 
   // A page loaded on first use (its own chunk) is announced too
   await page.goto('/profile');

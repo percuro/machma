@@ -1,5 +1,5 @@
 /*
- * Icons of fahrma, pomale and kochma: one set, drawn on a 24 px grid with a 2 px stroke and
+ * Icons of fahrma, pomale, kochma and mochma: one set, drawn on a 24 px grid with a 2 px stroke and
  * round ends; the colour comes from the text. This file is identical in all projects.
  * See docs/design-language.md.
  */

@@ -166,7 +166,7 @@ def vapid_authorization(key: ec.EllipticCurvePrivateKey, endpoint: str, subject:
 class Message:
     title: str
     body: str
-    # A path of the app to open, e.g. "/g/3/pantry"
+    # A path of the app to open, e.g. "/g/3/today"
     url: str
     # Notifications with the same tag replace each other on the device
     tag: str

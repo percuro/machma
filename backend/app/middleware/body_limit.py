@@ -5,10 +5,10 @@ from fastapi.responses import JSONResponse
 
 from app.errors import error_body
 
-# Everything except an upload is small JSON; 1 MB leaves room for long recipes and big lists
+# Everything except an upload is small JSON; 1 MB leaves room for big lists
 MAX_BODY_BYTES = 1024 * 1024
-# Uploads read their body in pieces and stop at their own limit (MAX_PHOTO_KB, a household export)
-UPLOAD_PATHS = re.compile(r"^/v1/groups/(\d+/recipes/(\d+/photos|import-ai)|import(/preview)?)$")
+# Uploads read their body in pieces and stop at their own limit (a household export)
+UPLOAD_PATHS = re.compile(r"^/v1/groups/import(/preview)?$")
 
 
 async def limit_body(request: Request, call_next):
