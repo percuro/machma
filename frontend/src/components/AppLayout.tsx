@@ -15,9 +15,7 @@ import { OfflineBanner } from './OfflineBanner';
 import { OutboxSync } from './OutboxSync';
 import { clearCache } from '../lib/offline-cache';
 import { unsubscribeLocally } from '../lib/push';
-import { clearActions } from '../lib/shopping-outbox';
-import { clearBookings } from '../lib/pantry-outbox';
-import { BasketIcon, BookIcon, CalendarIcon, PantryIcon, UserIcon } from './Icons';
+import { ChartIcon, CheckCircleIcon, ListIcon, UserIcon, UsersIcon } from './Icons';
 import { BrandMark } from './BrandMark';
 
 export function AppLayout() {
@@ -34,8 +32,6 @@ export function AppLayout() {
     const onLogout = () => {
       setLastMe(null);
       clearCache();
-      clearActions();
-      clearBookings();
       // The server ended this device's subscription with the login
       void unsubscribeLocally();
       queryClient.removeQueries({ queryKey: ['group'] });
@@ -94,10 +90,10 @@ function SignedIn({ me }: { me: Me }) {
         <NavLink to="/" className="brand"><BrandMark />{APP_NAME}</NavLink>
         {inGroup && (
           <nav className="appnav" aria-label={t.nav.areas}>
-            <NavItem to={`/g/${gid}/plan`} icon={<CalendarIcon />}>{t.nav.plan}</NavItem>
-            <NavItem to={`/g/${gid}/recipes`} icon={<BookIcon />}>{t.nav.recipes}</NavItem>
-            <NavItem to={`/g/${gid}/shopping`} icon={<BasketIcon />}>{t.nav.shopping}</NavItem>
-            <NavItem to={`/g/${gid}/pantry`} icon={<PantryIcon />}>{t.nav.pantry}</NavItem>
+            <NavItem to={`/g/${gid}/today`} icon={<CheckCircleIcon />}>{t.nav.today}</NavItem>
+            <NavItem to={`/g/${gid}/lists`} icon={<ListIcon />}>{t.nav.lists}</NavItem>
+            <NavItem to={`/g/${gid}/distribution`} icon={<ChartIcon />}>{t.nav.distribution}</NavItem>
+            <NavItem to={`/g/${gid}/household`} icon={<UsersIcon />}>{t.nav.household}</NavItem>
           </nav>
         )}
         <span className="spacer" />

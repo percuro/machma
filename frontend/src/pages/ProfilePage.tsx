@@ -9,7 +9,7 @@ import { APP_NAME } from '../app/brand';
 import { useFeedback } from '../components/feedback-context';
 import { useT } from '../i18n';
 import { CreateGroup } from './StartPage';
-import { ApiKeys, ChangePassword, DeleteAccount, Devices, EmailAddress, MyData, Notifications, SignInSection } from './AccountSections';
+import { ChangePassword, DeleteAccount, Devices, EmailAddress, MyData, Notifications, SignInSection } from './AccountSections';
 import { useCallbackParams } from '../hooks/useCallbackParams';
 import { useOidcLabel } from '../hooks/useOidcLabel';
 import { callbackErrorText } from '../lib/oidc';
@@ -62,7 +62,6 @@ export function ProfilePage() {
       <SignInSection returned={!!(callback.oidc || callback.reauth || callback.error)} />
       <ChangePassword />
       <Devices />
-      <ApiKeys />
       <OwnSecurityLog />
       <MyData />
       <Logout />

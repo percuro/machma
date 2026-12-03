@@ -41,9 +41,6 @@ function brand(): Plugin {
             display: 'standalone',
             background_color: BACKGROUND_COLOR,
             theme_color: THEME_COLOR,
-            // "Share" in another app offers the installed web app (Android; iOS has no such thing for web apps):
-            // the link or text arrives at /share and goes on to the recipe import
-            share_target: { action: '/share', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
             icons: [
               { src: icon('icon-192.png'), sizes: '192x192', type: 'image/png' },
               { src: icon('icon-512.png'), sizes: '512x512', type: 'image/png' },
@@ -82,15 +79,6 @@ export default defineConfig({
         ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^v$/],
         // Web Push handlers (public/push-sw.js); the offline part above stays generated
         importScripts: ['push-sw.js'],
-        // The barcode reader (about 1 MB) is not part of the offline copy; once a scan has
-        // loaded it, it stays for scanning without a connection
-        runtimeCaching: [
-          {
-            urlPattern: /\/assets\/[^/]+\.wasm$/,
-            handler: 'CacheFirst',
-            options: { cacheName: 'barcode-reader', expiration: { maxEntries: 2 } },
-          },
-        ],
       },
     }),
   ],

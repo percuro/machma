@@ -8,7 +8,7 @@
  * discarded. Nothing is dropped silently.
  */
 import { ApiError, isNetworkError } from './api';
-import { newKey } from './recipes';
+import { newKey } from './ids';
 
 export interface Queued<A> {
   /** Random; the Idempotency-Key */

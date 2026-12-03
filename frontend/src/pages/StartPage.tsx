@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, errorText } from '../lib/api';
@@ -6,7 +6,7 @@ import type { Group } from '../lib/types';
 import { ME_KEY } from '../hooks/useMe';
 import { useSession } from '../hooks/useSession';
 import { readLastGroup } from '../lib/storage';
-import { useI18n, useT } from '../i18n';
+import { useT } from '../i18n';
 
 export function StartPage() {
   const t = useT();
@@ -25,34 +25,13 @@ export function StartPage() {
   );
 }
 
-// Moving a household is rare: its code (and the unzipping of photos) loads when it is opened
-const HouseholdImport = lazy(() => import('./HouseholdImport').then((module) => ({ default: module.HouseholdImport })));
-
-/** A household from an export file, folded away under the form for a new one. */
-function ImportHousehold() {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  return (
-    <details className="mt-1" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="link-button">{t.householdImport.title}</summary>
-      {open && (
-        <Suspense fallback={<p className="subtle">{t.common.loading}</p>}>
-          <div className="card"><HouseholdImport /></div>
-        </Suspense>
-      )}
-    </details>
-  );
-}
-
 export function CreateGroup() {
   const t = useT();
-  const { lang } = useI18n();
   const [name, setName] = useState('');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const create = useMutation({
-    // The household's first units and aisles are written in the language the person uses now
-    mutationFn: () => apiFetch<Group>('/v1/groups', { method: 'POST', body: JSON.stringify({ name, language: lang }) }),
+    mutationFn: () => apiFetch<Group>('/v1/groups', { method: 'POST', body: JSON.stringify({ name }) }),
     onSuccess: (group) => {
       // Navigate first, then reload "me"; otherwise the start page redirects to the household first
       navigate(`/g/${group.id}/household`);
@@ -64,7 +43,6 @@ export function CreateGroup() {
     create.mutate();
   };
   return (
-    <>
     <form className="card form" onSubmit={submit}>
       <label className="field">
         <span>{t.start.groupName}</span>
@@ -73,7 +51,5 @@ export function CreateGroup() {
       {create.isError && <p className="error" role="alert">{errorText(create.error)}</p>}
       <button type="submit" className="button primary" disabled={create.isPending}>{t.start.create}</button>
     </form>
-    <ImportHousehold />
-    </>
   );
 }

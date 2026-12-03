@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { apiFetch, apiUrl, errorText } from '../lib/api';
 import type { Group, GroupInviteCreated, Member } from '../lib/types';
 import { useAudit, useGroup, useGroupMutation, useMemberNames } from '../hooks/useGroupData';
@@ -23,7 +23,6 @@ export function GroupPage() {
     <>
       <h1>{data.name}</h1>
       <Members />
-      <Kitchen />
       {isAdmin && <Invite />}
       {isAdmin && <GroupSettings group={data} />}
       <Data groupId={data.id} />
@@ -33,22 +32,7 @@ export function GroupPage() {
   );
 }
 
-/** Who eats with the household, and its products and units. */
-function Kitchen() {
-  const g = useT().group;
-  return (
-    <section className="card">
-      <h2 className="mt-0">{g.kitchen}</h2>
-      <p className="subtle small">{g.kitchenHint}</p>
-      <div className="button-row mt-0">
-        <Link className="button" to="eaters">{g.eatersLink}</Link>
-        <Link className="button" to="kitchen">{g.kitchenLink}</Link>
-      </div>
-    </section>
-  );
-}
-
-/** Everything the household keeps, to take along: one JSON document and the photos as a ZIP. */
+/** Everything the household keeps, to take along: one JSON document. */
 function Data({ groupId }: { groupId: number }) {
   const g = useT().group;
   return (
@@ -57,7 +41,6 @@ function Data({ groupId }: { groupId: number }) {
       <p className="subtle small">{g.dataHint}</p>
       <div className="button-row mt-0">
         <a className="button" href={apiUrl(`/v1/groups/${groupId}/export.json`)} download>{g.exportJson}</a>
-        <a className="button" href={apiUrl(`/v1/groups/${groupId}/photos.zip`)} download>{g.exportPhotos}</a>
       </div>
     </section>
   );
@@ -66,9 +49,11 @@ function Data({ groupId }: { groupId: number }) {
 function Members() {
   const t = useT();
   const g = t.group;
+  const f = useFormat();
   const { confirm, toast } = useFeedback();
   const group = useGroup();
   const me = useSession();
+  const [open, setOpen] = useState<{ userId: number; mode: 'link' | 'rename' } | null>(null);
   const update = useGroupMutation<{ userId: number; role?: string; active?: boolean }>(
     'PATCH', ({ userId }) => `/members/${userId}`, ({ role, active }) => ({ role, active }),
   );
@@ -79,7 +64,12 @@ function Members() {
   };
   const describe = (m: Member) => {
     if (m.deleted) return [g.deletedAccount];
-    return [`@${m.username}`, m.role === 'admin' && g.admin, !m.active && g.left];
+    return [
+      m.placeholder ? g.withoutAccount : `@${m.username}`,
+      m.role === 'admin' && g.admin,
+      !m.active && g.left,
+      m.link_expires_at && g.linkOpen(f.date(m.link_expires_at)),
+    ];
   };
   return (
     <section className="card">
@@ -93,25 +83,54 @@ function Members() {
             </span>
             {isAdmin && m.user_id !== me.id && !m.deleted && (
               <span className="chips">
-                <button type="button" className="button small"
-                  onClick={() => update.mutate({ userId: m.user_id, role: m.role === 'admin' ? 'member' : 'admin' })}>
-                  {m.role === 'admin' ? g.revokeAdmin : g.makeAdmin}
-                </button>
+                {m.placeholder ? (
+                  <>
+                    {m.active && (
+                      <button type="button" className="button small" aria-expanded={open?.userId === m.user_id && open.mode === 'link'}
+                        onClick={() => setOpen({ userId: m.user_id, mode: 'link' })}>
+                        {g.personalLink}
+                      </button>
+                    )}
+                    <button type="button" className="button small" aria-expanded={open?.userId === m.user_id && open.mode === 'rename'}
+                      onClick={() => setOpen({ userId: m.user_id, mode: 'rename' })}>
+                      {g.renameMember}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="button small"
+                    onClick={() => update.mutate({ userId: m.user_id, role: m.role === 'admin' ? 'member' : 'admin' })}>
+                    {m.role === 'admin' ? g.revokeAdmin : g.makeAdmin}
+                  </button>
+                )}
                 <button type="button" className="button small" onClick={() => toggleActive(m.user_id, m.display_name, m.active)}>
                   {m.active ? g.removeMember : g.readdMember}
                 </button>
               </span>
             )}
+            {open?.userId === m.user_id && (
+              <div className="panel">
+                {open.mode === 'link'
+                  ? <PersonalLink member={m} onClose={() => setOpen(null)} />
+                  : <RenameMember member={m} onDone={() => setOpen(null)} />}
+              </div>
+            )}
           </li>
         ))}
       </ul>
       {update.isError && <p className="error" role="alert">{errorText(update.error)}</p>}
+      {isAdmin && <AddPerson />}
     </section>
   );
 }
 
-/** A one-time link into the household, optionally sent to an e-mail address. */
-function LinkCreator({ path, label, button, hint }: { path: string; label: string; button: string; hint?: string }) {
+/** Link with an optional e-mail address; used for group invitations and personal links. */
+function LinkCreator({ path, label, button, hint, onClose }: {
+  path: string;
+  label: string;
+  button: string;
+  hint?: string;
+  onClose?: () => void;
+}) {
   const t = useT();
   const g = t.group;
   const meta = useMeta();
@@ -138,11 +157,81 @@ function LinkCreator({ path, label, button, hint }: { path: string; label: strin
           )}
           <div className="button-row mt-0">
             <button type="submit" className="button primary" disabled={create.isPending}>{button}</button>
+            {onClose && <button type="button" className="button" onClick={onClose}>{t.common.cancel}</button>}
           </div>
         </form>
       )}
+      {create.data && onClose && <button type="button" className="link-button" onClick={onClose}>{g.close}</button>}
       {create.isError && <p className="error" role="alert">{errorText(create.error)}</p>}
     </div>
+  );
+}
+
+function PersonalLink({ member, onClose }: { member: Member; onClose: () => void }) {
+  const g = useT().group;
+  return (
+    <LinkCreator path={`/members/${member.user_id}/invite`} label={g.personalLink} button={g.createInvite}
+      hint={g.personalLinkHint(member.display_name)} onClose={onClose} />
+  );
+}
+
+function RenameMember({ member, onDone }: { member: Member; onDone: () => void }) {
+  const t = useT();
+  const { toast } = useFeedback();
+  const [name, setName] = useState(member.display_name);
+  const rename = useGroupMutation<string>('PATCH', () => `/members/${member.user_id}`, (display_name) => ({ display_name }));
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    rename.mutate(name.trim(), {
+      onSuccess: () => {
+        toast(t.common.saved);
+        onDone();
+      },
+    });
+  };
+  return (
+    <form className="form" onSubmit={submit}>
+      <label className="field">
+        <span>{t.common.name}</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} autoFocus />
+      </label>
+      {rename.isError && <p className="error" role="alert">{errorText(rename.error)}</p>}
+      <div className="button-row mt-0">
+        <button type="submit" className="button primary" disabled={rename.isPending || !name.trim()}>{t.common.save}</button>
+        <button type="button" className="button" onClick={onDone}>{t.common.cancel}</button>
+      </div>
+    </form>
+  );
+}
+
+function AddPerson() {
+  const t = useT();
+  const g = t.group;
+  const { toast } = useFeedback();
+  const [name, setName] = useState('');
+  const add = useGroupMutation<string>('POST', () => '/members', (display_name) => ({ display_name }));
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    add.mutate(name.trim(), {
+      onSuccess: () => {
+        setName('');
+        toast(t.common.saved);
+      },
+    });
+  };
+  return (
+    <details className="mt-1">
+      <summary className="link-button">{g.addPerson}</summary>
+      <form className="form mt-1" onSubmit={submit}>
+        <p className="subtle small m-0">{g.addPersonHint}</p>
+        <label className="field">
+          <span>{t.common.name}</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
+        </label>
+        {add.isError && <p className="error" role="alert">{errorText(add.error)}</p>}
+        <button type="submit" className="button" disabled={add.isPending || !name.trim()}>{g.add}</button>
+      </form>
+    </details>
   );
 }
 
@@ -166,6 +255,8 @@ function useTimezones(current: string | null): string[] {
   }, [current]);
 }
 
+const DAY_END_HOURS = [0, 1, 2, 3, 4, 5];
+
 function GroupSettings({ group }: { group: Group }) {
   const t = useT();
   const g = t.group;
@@ -173,14 +264,15 @@ function GroupSettings({ group }: { group: Group }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(group.name);
   const [timezone, setTimezone] = useState(group.timezone ?? '');
+  const [dayEnd, setDayEnd] = useState(group.day_end_hour);
   const timezones = useTimezones(group.timezone);
   const save = useGroupMutation<Record<string, unknown>>('PATCH', () => '', (v) => v);
-  const changed = name.trim() !== group.name || (timezone || null) !== group.timezone;
+  const changed = name.trim() !== group.name || (timezone || null) !== group.timezone || dayEnd !== group.day_end_hour;
   // The default label shows the server's zone only while the group uses it
   const serverZone = group.timezone ? null : group.effective_timezone;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const body: Record<string, unknown> = { timezone: timezone || null };
+    const body: Record<string, unknown> = { timezone: timezone || null, day_end_hour: dayEnd };
     if (name.trim() !== group.name) body.name = name.trim();
     save.mutate(body, {
       onSuccess: () => {
@@ -204,6 +296,13 @@ function GroupSettings({ group }: { group: Group }) {
         </select>
         <span id="timezone-hint" className="hint">{g.timezoneHint}</span>
       </label>
+      <label className="field">
+        <span>{g.dayEnd}</span>
+        <select value={dayEnd} onChange={(e) => setDayEnd(Number(e.target.value))} aria-describedby="day-end-hint">
+          {DAY_END_HOURS.map((hour) => <option key={hour} value={hour}>{hour === 0 ? g.dayEndMidnight : g.dayEndAt(hour)}</option>)}
+        </select>
+        <span id="day-end-hint" className="hint">{g.dayEndHint}</span>
+      </label>
       {save.isError && <p className="error" role="alert">{errorText(save.error)}</p>}
       <button type="submit" className="button" disabled={save.isPending || !changed}>{t.common.save}</button>
     </form>
@@ -222,7 +321,7 @@ function AuditLog() {
   );
 }
 
-/** What an entry is about, where the server noted it: a recipe's title, or the two products that became one. */
+/** What an entry is about, where the server noted it: a title, or the two things that became one. */
 function auditSubject(diff: Record<string, unknown> | null): string | null {
   if (typeof diff?.title === 'string') return diff.title;
   if (typeof diff?.from === 'string' && typeof diff?.into === 'string') return `${diff.from} → ${diff.into}`;
