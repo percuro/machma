@@ -33,6 +33,7 @@ A small, self-hosted web app for a household's chores: what comes back every day
 
 - [Self-hosting](docs/self-hosting.md): install, reverse proxy, updates, backup and restore
 - [Configuration](docs/configuration.md): all environment variables
+- [Recurring tasks](docs/recurrence.md): when a task is due, fixed or counted from when it was done, missed dates, taking turns
 - [Login through your own provider](docs/oidc.md)
 - [Development](docs/development.md): running and testing from source
 - [Design notes](docs/design.md): why it works the way it does

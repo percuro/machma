@@ -11,6 +11,7 @@ Dockerfile  single image: builds the frontend, serves it and the API (/api) with
 |---|---|
 | `backend/app/services/access.py` | `GroupContext`: the logged-in person in one household; every route of a household starts from it |
 | `backend/app/errors.py` | `AppError`: every intended error has a stable `code` and `params` |
+| `backend/app/services/recurrence.py`, `frontend/src/lib/recurrence.ts` | When a task is due: the same rules twice, checked against `backend/tests/fixtures/recurrence_cases.json` (see [recurrence.md](recurrence.md)) |
 | `frontend/src/lib/outbox.ts` | The queue that keeps ticking off working offline |
 | `frontend/src/i18n/de.ts`, `en.ts` | All interface texts, including those for error codes |
 | `frontend/src/lib/format.ts` | Formatting by language |
