@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 
 from app.config import get_oidc_settings
 from app.errors import AppError
-from app.models.api_token import ApiToken
 from app.models.audit import AuditEntry
 from app.models.group import ROLE_ADMIN, ROLE_MEMBER, Group, Invite, Membership
 from app.models.idempotency import IdempotencyKey
@@ -19,7 +18,7 @@ from app.models.push import PushSubscription, SentNotification
 from app.models.user import AUTH_OIDC, NO_PASSWORD, ROLE_USER, OidcIdentity, User
 from app.repositories.auth_repository import AuthRepository
 from app.schemas.auth import DeletionPreview, SessionRead
-from app.services import security_log, taste_service
+from app.services import security_log
 from app.services.auth_service import AccountError, AuthService, clear_session_cookie, require_password_login, utcnow
 from app.services.client_address import client_ip
 from app.services.devices import describe_user_agent
@@ -205,11 +204,7 @@ class AccountService:
             )
         )
         self.db.execute(delete(IdempotencyKey).where(IdempotencyKey.user_id == user.id))
-        # What the person avoids, allergies above all, is about them: it goes
-        taste_service.forget_user(self.db, user.id)
         self.db.execute(delete(PushSubscription).where(PushSubscription.user_id == user.id))
-        # Keys for other apps stop working with the account
-        self.db.execute(delete(ApiToken).where(ApiToken.user_id == user.id))
         self.db.execute(delete(SentNotification).where(SentNotification.user_id == user.id))
         self.repository.delete_sessions(user.id, commit=False)
         # The provider's subject could otherwise still log in to the empty account
@@ -236,12 +231,15 @@ class AccountService:
             select(Membership).where(Membership.user_id == user.id, Membership.active.is_(True))
         ).all()
         for membership in own:
+            # Placeholders cannot look after a household, so they do not keep it alive
             others = self.db.scalars(
                 select(Membership)
+                .join(User, User.id == Membership.user_id)
                 .where(
                     Membership.group_id == membership.group_id,
                     Membership.user_id != user.id,
                     Membership.active.is_(True),
+                    User.placeholder.is_(False),
                 )
                 .order_by(Membership.created_at, Membership.id)
             ).all()
@@ -259,7 +257,7 @@ class AccountService:
     def export(self, user: User) -> dict:
         """Everything stored about the account itself ("my data").
 
-        What a household shares (recipes, lists, the pantry) belongs to the household and is
+        What a household shares (lists, tasks, who did what) belongs to the household and is
         part of the household export."""
         uid = user.id
         memberships = self.db.scalars(select(Membership).where(Membership.user_id == uid)).all()
@@ -298,8 +296,6 @@ class AccountService:
                 for membership in memberships
             ],
             "notifications": notification_export(self.db, user),
-            # What you do not like or must not eat, per household
-            "dislikes": taste_service.export_rows(self.db, uid),
             "security_log": security_log.export_rows(self.db, user),
         }
 

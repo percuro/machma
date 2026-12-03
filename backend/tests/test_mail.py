@@ -255,6 +255,13 @@ class LinksByMailTests(MailTestMixin, unittest.TestCase):
         self.alex.post(f"{self.base}/invites", json={"email": "kim@example.org"})
         self.assertIn("Einladung", self.outbox.last()["Subject"])
 
+    def test_personal_invite(self):
+        group = self.alex.post(f"{self.base}/members", json={"display_name": "Emma"}).json()
+        emma = next(m["user_id"] for m in group["members"] if m["display_name"] == "Emma")
+        response = self.alex.post(f"{self.base}/members/{emma}/invite", json={"email": "emma@example.org"})
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertIn("Emma", self.outbox.body(self.outbox.last()))
+
     def test_admin_signup_invite(self):
         response = self.alex.post("/v1/admin/invitations", json={"email": "kim@example.org", "note": "Kim"})
         self.assertTrue(response.json()["email_sent"])

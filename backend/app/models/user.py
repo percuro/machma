@@ -12,7 +12,7 @@ ROLES = (ROLE_ADMIN, ROLE_USER)
 # How a session was started
 AUTH_PASSWORD = "password"
 AUTH_OIDC = "oidc"
-# password_hash of accounts without a password (deleted accounts, OIDC only);
+# password_hash of accounts without a password (placeholders, deleted accounts, OIDC only);
 # matches no password
 NO_PASSWORD = "!"
 
@@ -36,6 +36,8 @@ class User(Base):
     inactivity_warned_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # Deleted accounts stay as an anonymous row, because what they entered in a household refers to them
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # A member without an account (e.g. a child); cannot log in, can be taken over by a personal link
+    placeholder: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     # Which push notifications the account wants (JSON, see schemas/notifications.py); NULL = defaults
     notify: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())

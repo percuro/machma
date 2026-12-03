@@ -159,14 +159,14 @@ class SubscriptionTest(PushMixin, unittest.TestCase):
     def test_this_device_and_settings(self):
         state = self.alex.get("/v1/account/notifications").json()
         self.assertEqual((state["this_device"], state["devices"]), (True, 1))
-        defaults = {"expiring": True, "morning_hour": 9, "prep": True, "missing": True, "evening_hour": 18}
+        defaults = {"digest": True, "digest_hour": 7, "digest_open": True, "assigned": True}
         self.assertEqual(state["settings"], defaults)
         # Another login of alex does not receive anything yet
         other = self.env.client("alex")
         self.assertFalse(other.get("/v1/account/notifications").json()["this_device"])
-        changed = self.alex.put("/v1/account/notifications", json={"missing": False, "evening_hour": 17}).json()
-        self.assertEqual(changed["settings"], {**defaults, "missing": False, "evening_hour": 17})
-        bad = self.alex.put("/v1/account/notifications", json={"morning_hour": 24})
+        changed = self.alex.put("/v1/account/notifications", json={"assigned": False, "digest_hour": 6}).json()
+        self.assertEqual(changed["settings"], {**defaults, "assigned": False, "digest_hour": 6})
+        bad = self.alex.put("/v1/account/notifications", json={"digest_hour": 24})
         self.assertEqual(bad.status_code, 422)
 
     def test_refuses_unknown_services_and_broken_keys(self):

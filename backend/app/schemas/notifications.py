@@ -4,16 +4,15 @@ from pydantic import BaseModel, Field
 class NotifySettings(BaseModel):
     """Which reminders an account wants, and when; every one can be switched off.
 
-    The hours are in each household's time zone; they apply to every household of the account."""
+    The hour is in each household's time zone; it applies to every household of the account."""
 
-    # In the morning: what runs out today or tomorrow, or is past its date
-    expiring: bool = True
-    morning_hour: int = Field(default=9, ge=0, le=23)
-    # In the evening, for tomorrow's recipes: take out of the freezer, the recipe's own note
-    prep: bool = True
-    # In the evening: what tomorrow's recipes lack and is not on the shopping list
-    missing: bool = True
-    evening_hour: int = Field(default=18, ge=0, le=23)
+    # Once a day: what is due today or overdue for me
+    digest: bool = True
+    digest_hour: int = Field(default=7, ge=0, le=23)
+    # The digest includes tasks open to anyone, not only mine
+    digest_open: bool = True
+    # When someone else gives me a task
+    assigned: bool = True
 
 
 class NotificationsRead(BaseModel):

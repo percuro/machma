@@ -56,9 +56,11 @@ def group_invite(
     group_name: str,
     url: str,
     expires_at: datetime,
+    member_name: str | None = None,
 ) -> Mail:
     valid = _validity(locale, expires_at)
     if locale == "de":
+        as_whom = f" als „{member_name}“" if member_name else ""
         return _mail(
             to,
             locale,
@@ -66,8 +68,8 @@ def group_invite(
             f"""
 Hallo,
 
-{inviter} lädt dich in den Haushalt „{group_name}“ bei {APP_NAME} ein. Dort teilt ihr
-Rezepte, Wochenplan, Einkaufsliste und Vorrat.
+{inviter} lädt dich{as_whom} in den Haushalt „{group_name}“ bei {APP_NAME} ein. Dort teilt ihr
+die Aufgaben im Haushalt: was wann fällig ist und wer dran ist.
 
 Mit diesem Link trittst du bei (mit deinem Konto oder einem neuen):
 
@@ -78,6 +80,7 @@ Der Link gilt {valid} und funktioniert einmal.
 Wenn du damit nichts anfangen kannst, ignoriere diese Nachricht einfach.
 """,
         )
+    as_whom = f" as “{member_name}”" if member_name else ""
     return _mail(
         to,
         locale,
@@ -85,8 +88,8 @@ Wenn du damit nichts anfangen kannst, ignoriere diese Nachricht einfach.
         f"""
 Hello,
 
-{inviter} invites you to the household “{group_name}” on {APP_NAME}. There you share
-recipes, the meal plan, the shopping list and the pantry.
+{inviter} invites you{as_whom} to the household “{group_name}” on {APP_NAME}. There you share
+the household's chores: what is due when and whose turn it is.
 
 Use this link to join (with your account or a new one):
 
@@ -109,8 +112,8 @@ def signup_invite(to: str, locale: str, inviter: str, url: str, expires_at: date
             f"""
 Hallo,
 
-{inviter} lädt dich zu {APP_NAME} ein, einer App für Rezepte, Wochenplan, Einkaufsliste
-und Vorrat eines Haushalts.
+{inviter} lädt dich zu {APP_NAME} ein, einer App für die wiederkehrenden Aufgaben
+eines Haushalts.
 
 Mit diesem Link legst du dein Konto an:
 
@@ -128,8 +131,7 @@ Wenn du damit nichts anfangen kannst, ignoriere diese Nachricht einfach.
         f"""
 Hello,
 
-{inviter} invites you to {APP_NAME}, an app for a household's recipes, meal plan, shopping
-list and pantry.
+{inviter} invites you to {APP_NAME}, an app for a household's recurring chores.
 
 Use this link to create your account:
 

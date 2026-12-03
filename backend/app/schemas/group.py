@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 from app.schemas.auth import Email
@@ -5,8 +7,6 @@ from app.schemas.auth import Email
 
 class GroupCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    # Language of the units and aisles the household starts with; default: the account's language
-    language: str | None = Field(default=None, pattern=r"^(de|en)$")
 
 
 class GroupUpdate(BaseModel):
@@ -14,6 +14,8 @@ class GroupUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=80)
     timezone: str | None = Field(default=None, max_length=64)
+    # Until this hour of the night it is still the day before (0 = midnight)
+    day_end_hour: int | None = Field(default=None, ge=0, le=5)
 
 
 class MemberRead(BaseModel):
@@ -24,11 +26,21 @@ class MemberRead(BaseModel):
     active: bool
     # The account was deleted; what it entered stays under an anonymous name
     deleted: bool = False
+    # A person without an account (added by an admin), e.g. a child
+    placeholder: bool = False
+    # Admins only: until when the open personal link of a placeholder works
+    link_expires_at: datetime | None = None
 
 
 class MemberUpdate(BaseModel):
     role: str | None = Field(default=None, pattern=r"^(admin|member)$")
     active: bool | None = None
+    # Only for people without an account
+    display_name: str | None = Field(default=None, min_length=1, max_length=80)
+
+
+class PlaceholderCreate(BaseModel):
+    display_name: str = Field(min_length=1, max_length=80)
 
 
 class InviteCreate(BaseModel):
@@ -42,7 +54,7 @@ class GroupRead(BaseModel):
     name: str
     timezone: str | None
     effective_timezone: str
-    language: str
+    day_end_hour: int
     today: str
     my_role: str
     members: list[MemberRead]

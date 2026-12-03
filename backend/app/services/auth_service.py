@@ -188,7 +188,7 @@ class AuthService:
 
     def set_password(self, username: str, password: str) -> None:
         user = self.repository.get_user_by_username(username)
-        if user is None or user.is_deleted:
+        if user is None or user.is_deleted or user.placeholder:
             raise AccountError("account_not_found", "Account not found", status.HTTP_404_NOT_FOUND)
         self.check_password(password)
         security_log.record(self.repository.db, "account.password_changed", target=user, commit=False, via="cli")

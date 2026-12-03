@@ -11,7 +11,7 @@ ROLE_MEMBER = "member"
 
 
 class Group(Base):
-    """A household: the people who share recipes, a shopping list and a pantry."""
+    """A household: the people who share lists of chores."""
 
     __tablename__ = "groups"
 
@@ -19,8 +19,8 @@ class Group(Base):
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     # IANA time zone that defines "today" for this group; NULL = the instance's DEFAULT_TIMEZONE
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    # Language of what the app writes into the household itself: its first units and aisles
-    language: Mapped[str] = mapped_column(String(5), nullable=False, default="en")
+    # Until this hour of the night it is still the day before (0 = the day ends at midnight)
+    day_end_hour: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="group", cascade="all, delete-orphan")
@@ -54,6 +54,10 @@ class Invite(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     used_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Personal link for a placeholder member: whoever uses it becomes that member
+    placeholder_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
     group: Mapped[Group] = relationship()

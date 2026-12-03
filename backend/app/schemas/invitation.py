@@ -59,6 +59,8 @@ class InvitationInfo(BaseModel):
     kind: KindLiteral
     # group: the group the link leads to
     group_name: str | None = None
+    # group, personal link: the member without an account whose place the link takes over
+    member_name: str | None = None
     # password_reset, registration: the account
     username: str | None = None
     # verify_email, registration: the address being confirmed
@@ -114,12 +116,3 @@ class MetaRead(BaseModel):
     # Passwords can be used (PASSWORD_LOGIN), and the OIDC provider if one is set up
     password_login: bool = True
     oidc: OidcMeta | None = None
-    # Recipes can be read from a web address (URL_IMPORT)
-    url_import: bool = True
-    # Recipes can be read from photos and texts by a model (the operator brought a key)
-    ai_import: bool = False
-    # Unknown barcodes are looked up at Open Food Facts (BARCODE_LOOKUP)
-    barcode_lookup: bool = True
-    # The recipe catalogue (CATALOG), with pictures (CATALOG_IMAGES)
-    catalog: bool = True
-    catalog_images: bool = True

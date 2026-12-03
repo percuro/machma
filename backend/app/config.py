@@ -407,99 +407,6 @@ def push_enabled() -> bool:
     return get_push_settings() is not None
 
 
-def get_photos_dir() -> Path:
-    """Where recipe photos are stored: PHOTOS_DIR, or "photos" next to the SQLite file."""
-    value = os.getenv("PHOTOS_DIR", "").strip()
-    if value:
-        return Path(value)
-    url = get_database_url()
-    prefix = "sqlite:///"
-    path = url[len(prefix) :] if url.startswith(prefix) else ""
-    if not path or path == ":memory:" or path.startswith("file:"):
-        raise ConfigError("Set PHOTOS_DIR (recipe photos): the database is not a SQLite file to put them next to")
-    return Path(path).resolve().parent / "photos"
-
-
-def get_max_photo_bytes() -> int:
-    """Largest photo accepted. The app shrinks photos before sending; the server stores its own smaller copy."""
-    return env_positive_int("MAX_PHOTO_KB", 12 * 1024) * 1024
-
-
-def url_import_enabled() -> bool:
-    """Recipes can be read from a web address (the server fetches the page); URL_IMPORT=off turns it off."""
-    return env_bool("URL_IMPORT", True)
-
-
-def barcode_lookup_enabled() -> bool:
-    """An unknown barcode is looked up at Open Food Facts (only the number is sent, by the
-    server); BARCODE_LOOKUP=off turns it off."""
-    return env_bool("BARCODE_LOOKUP", True)
-
-
-def get_barcode_lookup_url() -> str:
-    """Where barcodes are looked up: Open Food Facts, or a mirror with the same API."""
-    return (_env("BARCODE_LOOKUP_URL", "") or "https://world.openfoodfacts.org").rstrip("/")
-
-
-def catalog_enabled() -> bool:
-    """The recipe catalogue that ships with the app (Wikibooks and the project's own recipes):
-    search and suggestions. Nothing leaves the server for it; CATALOG=off hides it."""
-    return env_bool("CATALOG", True)
-
-
-def catalog_images_enabled() -> bool:
-    """Catalogue pictures are fetched from Wikimedia Commons by the server (the browser never
-    asks Wikimedia); CATALOG_IMAGES=off shows the catalogue without pictures."""
-    return catalog_enabled() and env_bool("CATALOG_IMAGES", True)
-
-
-def catalog_drafts_enabled() -> bool:
-    """Own recipes not yet reviewed are shown too (CATALOG_DRAFTS=on): for the instance that reviews them."""
-    return env_bool("CATALOG_DRAFTS", False)
-
-
-AI_EFFORTS = ("low", "medium", "high", "xhigh", "max")
-
-
-@dataclass(frozen=True)
-class AiSettings:
-    api_key: str
-    model: str
-    effort: str
-    # Imports per household within 24 hours; None = unlimited
-    per_day: int | None
-
-
-def get_ai_settings() -> AiSettings | None:
-    """Recipes from a photo or a text, read by Claude. None unless the operator brought a key
-    (ANTHROPIC_API_KEY or ANTHROPIC_API_KEY_FILE): every instance uses its own."""
-    key = os.getenv("ANTHROPIC_API_KEY", "").strip()
-    key_file = os.getenv("ANTHROPIC_API_KEY_FILE", "").strip()
-    if key_file:
-        try:
-            key = Path(key_file).read_text(encoding="utf-8").strip()
-        except OSError as exc:
-            raise ConfigError(f"ANTHROPIC_API_KEY_FILE cannot be read: {exc}") from exc
-    if not key:
-        return None
-    effort = os.getenv("AI_EFFORT", "").strip().lower() or "medium"
-    if effort not in AI_EFFORTS:
-        raise ConfigError(f"AI_EFFORT must be one of {', '.join(AI_EFFORTS)} (got {effort!r})")
-    per_day = os.getenv("AI_IMPORTS_PER_DAY", "").strip()
-    return AiSettings(
-        api_key=key,
-        model=os.getenv("AI_MODEL", "").strip() or "claude-sonnet-5-5",
-        effort=effort,
-        per_day=get_limit("AI_IMPORTS_PER_DAY") if per_day else 30,
-    )
-
-
-def get_import_allowed_hosts() -> frozenset[str]:
-    """Hosts the import may fetch although they are in a private network (an own recipe site at home)."""
-    value = os.getenv("IMPORT_ALLOWED_HOSTS", "")
-    return frozenset(host.strip().lower() for host in value.split(",") if host.strip())
-
-
 def validate() -> None:
     """Fail fast at startup with a readable message instead of on the first request."""
     get_public_url()
@@ -515,16 +422,9 @@ def validate() -> None:
     get_default_timezone()
     get_registration_mode()
     get_operator_links()
-    catalog_enabled()
-    catalog_images_enabled()
-    catalog_drafts_enabled()
     for name in LIMIT_NAMES:
         get_limit(name)
     get_inactive_delete_months()
     get_mail_settings()
     get_push_settings()
-    get_photos_dir()
-    get_max_photo_bytes()
-    url_import_enabled()
-    get_ai_settings()
     _validate_oidc()

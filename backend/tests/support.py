@@ -155,7 +155,7 @@ class GroupSetupMixin:
         self.env = ApiTestEnvironment()
         self.env.create_user("alex", display_name="Alex", role="admin")
         self.alex = self.env.client("alex")
-        group = self.alex.post("/v1/groups", json={"name": "Test household", "language": "de"}).json()
+        group = self.alex.post("/v1/groups", json={"name": "Test household"}).json()
         self.gid = group["id"]
         self.alex_id = group["members"][0]["user_id"]
         invite = self.alex.post(f"/v1/groups/{self.gid}/invites").json()

@@ -14,9 +14,7 @@ from sqlalchemy import func, select
 
 from app.db.database import Base
 from app.main import app
-from app.models.ai_usage import AiUsage
 from app.models.idempotency import IdempotencyKey
-from tests.kitchen_support import SHAKSHUKA, photo
 from tests.support import PASSWORD, ApiTestEnvironment, accept
 
 # (method, path) -> (expected status for an outsider, request body)
@@ -25,56 +23,10 @@ ROUTES = {
     ("PATCH", "/v1/groups/{group_id}"): (404, {"name": "taken over"}),
     ("DELETE", "/v1/groups/{group_id}"): (404, {"name": "Bert's household"}),
     ("PATCH", "/v1/groups/{group_id}/members/{user_id}"): (404, {"role": "admin"}),
+    ("POST", "/v1/groups/{group_id}/members/{user_id}/invite"): (404, None),
     ("POST", "/v1/groups/{group_id}/invites"): (404, None),
     ("GET", "/v1/groups/{group_id}/audit"): (404, None),
-    ("PATCH", "/v1/groups/{group_id}/aisles/{aisle_id}"): (404, {"name": "taken over"}),
-    ("DELETE", "/v1/groups/{group_id}/aisles/{aisle_id}"): (404, None),
-    ("PATCH", "/v1/groups/{group_id}/units/{unit_id}"): (404, {"name": "taken over"}),
-    ("DELETE", "/v1/groups/{group_id}/units/{unit_id}"): (404, None),
-    ("POST", "/v1/groups/{group_id}/units/{unit_id}/merge"): (404, {"into": 1}),
-    ("PATCH", "/v1/groups/{group_id}/products/{product_id}"): (404, {"name": "taken over"}),
-    ("POST", "/v1/groups/{group_id}/products/{product_id}/merge"): (404, {"into": 1}),
-    ("DELETE", "/v1/groups/{group_id}/products/{product_id}"): (404, None),
-    ("GET", "/v1/groups/{group_id}/recipes/{recipe_id}"): (404, None),
-    ("PUT", "/v1/groups/{group_id}/recipes/{recipe_id}"): (404, {"title": "taken over"}),
-    ("DELETE", "/v1/groups/{group_id}/recipes/{recipe_id}"): (404, None),
-    ("POST", "/v1/groups/{group_id}/recipes/{recipe_id}/cooked"): (404, None),
-    ("PUT", "/v1/groups/{group_id}/recipes/{recipe_id}/rating"): (404, {"stars": 1}),
-    ("DELETE", "/v1/groups/{group_id}/recipes/{recipe_id}/rating"): (404, None),
-    ("POST", "/v1/groups/{group_id}/recipes/{recipe_id}/shopping"): (404, {"servings": 2}),
-    ("POST", "/v1/groups/{group_id}/recipes/{recipe_id}/photos"): (404, None),
-    ("POST", "/v1/groups/{group_id}/recipes/{recipe_id}/photos/from-url"): (404, {"url": "https://example.org/a.jpg"}),
-    ("DELETE", "/v1/groups/{group_id}/recipes/{recipe_id}/photos/{photo_id}"): (404, None),
-    ("GET", "/v1/groups/{group_id}/photos/{file}"): (404, None),
-    ("GET", "/v1/groups/{group_id}/recipes/{recipe_id}/consumption"): (404, None),
-    ("GET", "/v1/groups/{group_id}/pantry/products/{product_id}"): (404, None),
-    ("PATCH", "/v1/groups/{group_id}/pantry/entries/{entry_id}"): (404, {"opened": True}),
-    ("POST", "/v1/groups/{group_id}/pantry/log/{batch}/undo"): (404, None),
-    ("PUT", "/v1/groups/{group_id}/products/{product_id}/units"): (404, {"units": []}),
-    ("PUT", "/v1/groups/{group_id}/products/{product_id}/food-groups"): (404, {"food_groups": ["fish"]}),
-    ("PATCH", "/v1/groups/{group_id}/eaters/{eater_id}"): (404, {"name": "taken over"}),
-    ("DELETE", "/v1/groups/{group_id}/eaters/{eater_id}"): (404, None),
-    ("PUT", "/v1/groups/{group_id}/eaters/{eater_id}/dislikes"): (404, {"items": [{"food_group": "fish"}]}),
-    ("PATCH", "/v1/groups/{group_id}/locations/{location_id}"): (404, {"name": "taken over"}),
-    ("DELETE", "/v1/groups/{group_id}/locations/{location_id}"): (404, None),
-    ("PATCH", "/v1/groups/{group_id}/shopping/{item_id}"): (404, {"checked": True}),
-    ("DELETE", "/v1/groups/{group_id}/shopping/{item_id}"): (404, None),
-    ("PATCH", "/v1/groups/{group_id}/plan/entries/{plan_entry_id}"): (404, {"servings": 9}),
-    ("DELETE", "/v1/groups/{group_id}/plan/entries/{plan_entry_id}"): (404, None),
-    ("POST", "/v1/groups/{group_id}/plan/entries/{plan_entry_id}/done"): (404, None),
-    ("PUT", "/v1/groups/{group_id}/plan/entries/{plan_entry_id}/prep"): (404, {"meals": [], "freeze": 1}),
-    ("PATCH", "/v1/groups/{group_id}/meal-slots/{slot_id}"): (404, {"name": "taken over"}),
-    ("GET", "/v1/groups/{group_id}/barcodes/{code}"): (404, None),
-    ("PUT", "/v1/groups/{group_id}/barcodes/{code}"): (404, {"name": "taken over"}),
-    ("GET", "/v1/groups/{group_id}/discover/{catalog_id}"): (404, None),
-    ("GET", "/v1/groups/{group_id}/discover/{catalog_id}/image"): (404, None),
-    ("PUT", "/v1/groups/{group_id}/discover/{catalog_id}/dismissed"): (404, None),
-    ("DELETE", "/v1/groups/{group_id}/discover/{catalog_id}/dismissed"): (404, None),
-    ("POST", "/v1/groups/{group_id}/recipes/{recipe_id}/photos/from-catalog"): (404, {"catalog_id": "wb-de-1"}),
-    ("DELETE", "/v1/groups/{group_id}/barcodes/{code}"): (404, None),
-    ("DELETE", "/v1/groups/{group_id}/meal-slots/{slot_id}"): (404, None),
     ("DELETE", "/v1/account/sessions/{session_id}"): (404, None),
-    ("DELETE", "/v1/account/tokens/{token_id}"): (404, None),
     # Admin routes act on other accounts by design: a normal account gets 403
     ("PATCH", "/v1/admin/users/{user_id}"): (403, {"is_active": False}),
     ("DELETE", "/v1/admin/users/{user_id}"): (403, None),
@@ -83,17 +35,8 @@ ROUTES = {
     ("DELETE", "/v1/admin/invitations/{invitation_id}"): (403, None),
 }
 
-# A barcode is a number printed on a pack, not the ID of something: any household may look up
-# or teach the same code, and gets its own answer (tests/test_barcodes.py)
-NOT_OBJECTS = {
-    ("GET", "/v1/groups/{group_id}/barcodes/{code}"),
-    ("PUT", "/v1/groups/{group_id}/barcodes/{code}"),
-    # The catalogue is the same for every household; what one household dismisses is its own
-    ("GET", "/v1/groups/{group_id}/discover/{catalog_id}"),
-    ("GET", "/v1/groups/{group_id}/discover/{catalog_id}/image"),
-    ("PUT", "/v1/groups/{group_id}/discover/{catalog_id}/dismissed"),
-    ("DELETE", "/v1/groups/{group_id}/discover/{catalog_id}/dismissed"),
-}
+# Routes that take an ID but no object of a household (none yet)
+NOT_OBJECTS: set[tuple[str, str]] = set()
 
 # Routes inside a household that take the ID of an object of that household
 OBJECT_ROUTES = {
@@ -104,48 +47,8 @@ OBJECT_ROUTES = {
 
 # Routes of a household without an object's ID: an outsider gets 404 for these as well
 GROUP_ROUTES = [
-    ("GET", "/today", None),
-    ("GET", "/units", None),
-    ("POST", "/units", {"name": "x", "kind": "count"}),
-    ("GET", "/aisles", None),
-    ("POST", "/aisles", {"name": "x"}),
-    ("PUT", "/aisles/order", {"ids": []}),
-    ("GET", "/products", None),
-    ("GET", "/recipes", None),
-    ("POST", "/recipes", {"title": "x"}),
-    ("POST", "/recipes/parse", {"lines": ["1 x"]}),
-    ("POST", "/recipes/import-url", {"url": "https://example.org/"}),
-    ("POST", "/recipes/import-ai", {"text": "x"}),
-    ("POST", "/recipes/social-text", {"url": "https://www.tiktok.com/@a/video/1"}),
-    ("GET", "/photos.zip", None),
-    ("GET", "/shopping", None),
-    ("POST", "/shopping", {"text": "x"}),
-    ("POST", "/shopping/clear-checked", None),
+    ("POST", "/members", {"display_name": "x"}),
     ("GET", "/export.json", None),
-    ("GET", "/pantry", None),
-    ("POST", "/pantry/purchase", {"text": "x"}),
-    ("POST", "/pantry/consume", {"product_id": 1}),
-    ("POST", "/pantry/count", {"product_id": 1, "version": 0}),
-    ("GET", "/pantry/put-away", None),
-    ("POST", "/pantry/put-away", {"lines": []}),
-    ("GET", "/pantry/log", None),
-    ("GET", "/locations", None),
-    ("POST", "/locations", {"name": "x"}),
-    ("PUT", "/locations/order", {"ids": []}),
-    ("GET", "/plan", None),
-    ("POST", "/plan/entries", {"day": "2026-11-24", "kind": "note", "note": "x"}),
-    ("GET", "/plan/suggestions", None),
-    ("POST", "/plan/shopping/preview", {"start": "2026-11-23", "end": "2026-11-29"}),
-    ("POST", "/plan/shopping", {"lines": []}),
-    ("GET", "/meal-slots", None),
-    ("POST", "/meal-slots", {"name": "x"}),
-    ("PUT", "/meal-slots/order", {"ids": []}),
-    ("GET", "/barcodes", None),
-    ("GET", "/food-groups", None),
-    ("GET", "/eaters", None),
-    ("POST", "/eaters", {"name": "x"}),
-    ("GET", "/discover/suggestions", None),
-    ("GET", "/discover/search?q=apfel", None),
 ]
 
 
@@ -175,61 +78,15 @@ class IsolationTest(unittest.TestCase):
         carl_id = next(m["user_id"] for m in self.bert.get(self.base).json()["members"] if m["user_id"] != bert_id)
         with self.env.SessionLocal() as db:
             db.add(IdempotencyKey(group_id=gid, user_id=bert_id, key="draft-0001", kind="item", entity_id=1))
-            db.add(AiUsage(group_id=gid, user_id=bert_id, model="claude-opus-5-5", images=1, recipes=1))
             db.commit()
-        recipe = self.bert.post(f"{self.base}/recipes", json=SHAKSHUKA).json()
-        added = self.bert.post(f"{self.base}/recipes/{recipe['id']}/photos", content=photo(40, 30)).json()
-        self.bert.post(f"{self.base}/recipes/{recipe['id']}/cooked")
-        self.bert.put(f"{self.base}/recipes/{recipe['id']}/rating", json={"stars": 4})
-        item = self.bert.post(f"{self.base}/shopping", json={"text": "2 l Milch"}).json()
-        # The pantry: an entry, a journal, a unit of the product's own
-        flour = self.bert.post(f"{self.base}/pantry/purchase", json={"text": "1 kg Mehl"}).json()
-        self.bert.post(f"{self.base}/pantry/consume", json={"product_id": flour["product_id"], "amount": "200"})
-        pack = next(unit for unit in self.bert.get(f"{self.base}/units").json() if unit["name"] in ("Packung", "pack"))
-        self.bert.put(
-            f"{self.base}/products/{flour['product_id']}/units",
-            json={"units": [{"unit_id": pack["id"], "amount": "1000"}]},
-        )
-        stock = self.bert.get(f"{self.base}/pantry/products/{flour['product_id']}").json()
-        # The meal plan: an entry in one of the meals
-        slot = self.bert.get(f"{self.base}/meal-slots").json()[0]
-        planned = self.bert.post(
-            f"{self.base}/plan/entries",
-            json={"day": "2026-11-25", "slot_id": slot["id"], "kind": "recipe", "recipe_id": recipe["id"]},
-        ).json()
-        # A barcode: butter, 250 g a pack
-        self.bert.put(f"{self.base}/barcodes/4000000000105", json={"name": "Butter", "pack": "250 g"})
-        # A child who eats no mushrooms and must not eat flour; flour is said to be gluten
-        child = self.bert.post(f"{self.base}/eaters", json={"name": "Emma"}).json()
-        self.bert.put(
-            f"{self.base}/eaters/{child['id']}/dislikes",
-            json={"items": [{"food_group": "mushrooms"}, {"product_id": flour["product_id"], "level": "allergy"}]},
-        )
-        self.bert.put(f"{self.base}/products/{flour['product_id']}/food-groups", json={"food_groups": ["gluten"]})
-        # Not for us: a recipe of the catalogue
-        self.bert.put(f"{self.base}/discover/wb-de-2/dismissed")
+        # A child without an account, with an open personal link
+        group = self.bert.post(f"{self.base}/members", json={"display_name": "Emma"}).json()
+        placeholder_id = next(m["user_id"] for m in group["members"] if m["placeholder"])
+        self.bert.post(f"{self.base}/members/{placeholder_id}/invite")
         self.bert_ids = {
             "group_id": gid,
             "user_id": carl_id,
-            "aisle_id": self.bert.get(f"{self.base}/aisles").json()[0]["id"],
-            "unit_id": pack["id"],
-            "product_id": item["product"]["id"],
-            "recipe_id": recipe["id"],
-            "photo_id": added["id"],
-            "file": added["file"],
-            "item_id": item["id"],
-            "entry_id": stock["entries"][0]["id"],
-            "batch": flour["batch"],
-            "location_id": self.bert.get(f"{self.base}/locations").json()[0]["id"],
-            "plan_entry_id": planned["id"],
-            "slot_id": slot["id"],
-            "eater_id": child["id"],
-            "code": "4000000000105",
-            "catalog_id": "wb-de-2",
             "session_id": self.bert.get("/v1/account/sessions").json()[0]["id"],
-            "token_id": self.bert.post(
-                "/v1/account/tokens", json={"label": "HA", "group_id": gid, "scopes": ["read"]}
-            ).json()["id"],
             "invitation_id": self.anna.post("/v1/admin/invitations", json={}).json()["id"],
         }
         self.before = self.snapshot()
@@ -240,20 +97,7 @@ class IsolationTest(unittest.TestCase):
         self.env.close()
 
     def snapshot(self) -> dict:
-        paths = (
-            "",
-            "/audit",
-            "/units",
-            "/aisles",
-            "/products",
-            "/recipes",
-            "/shopping",
-            "/export.json",
-            "/pantry",
-            "/plan",
-            "/barcodes",
-            "/eaters",
-        )
+        paths = ("", "/audit", "/export.json")
         state = {path: self.bert.get(f"{self.base}{path}").json() for path in paths}
         state["/export.json"].pop("exported_at")
         return state

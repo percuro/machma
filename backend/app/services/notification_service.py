@@ -3,12 +3,9 @@
 Reminders come from a loop in the app (see app/web.py) that calls ``run_due`` once a minute;
 ``sent_notifications`` remembers what went out, so a restart never repeats one.
 
-Two reminders a day, at hours each person sets (in the household's time zone):
-- in the morning, what runs out today or tomorrow or is past its date;
-- in the evening, for tomorrow's recipes: what to take out of the freezer, the recipe's own
-  note for the day before, what is cooked ahead for later meals, and what is missing and not
-  on the shopping list yet.
-Each goes out once per person, household and day, and only when it has something to say.
+One digest a day, at the hour each person sets (in the household's time zone): what is due
+today or overdue for them. It goes out once per person, household and day, and only when
+there is something to say.
 """
 
 import json
@@ -20,14 +17,13 @@ from fastapi import BackgroundTasks
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.config import get_default_timezone_name, get_push_settings, get_zone
+from app.config import get_push_settings
 from app.db.database import SessionLocal
 from app.models.group import Group, Membership
 from app.models.push import PushSubscription, SentNotification
 from app.models.user import User, UserSession
 from app.schemas.notifications import NotifySettings
-from app.services import plan_service, push, stock_service
-from app.services.access import GroupContext
+from app.services import push
 from app.services.mail_texts import pick_locale
 from app.services.push import Message, Target
 
@@ -77,39 +73,6 @@ def _names(names: list[str], locale: str) -> str:
     if len(shown) == 1:
         return shown[0]
     return f"{', '.join(shown[:-1])} {word} {shown[-1]}"
-
-
-def _expiring_text(locale: str, gone: list[str], today: list[str], tomorrow: list[str]) -> tuple[str, str]:
-    de = locale == "de"
-    parts = []
-    if today:
-        parts.append(("Heute: " if de else "Today: ") + _names(today, locale))
-    if tomorrow:
-        parts.append(("Morgen: " if de else "Tomorrow: ") + _names(tomorrow, locale))
-    if gone:
-        parts.append(("Abgelaufen: " if de else "Past its date: ") + _names(gone, locale))
-    return ("Bald aufbrauchen" if de else "Use soon"), ". ".join(parts) + "."
-
-
-def _tomorrow_text(locale: str, plans: list[dict], prep: bool, missing: bool) -> tuple[str, str] | None:
-    de = locale == "de"
-    lines = []
-    for plan in plans:
-        todo = []
-        if prep and plan.get("cook_ahead"):
-            portions = plan["cook_ahead"]
-            todo.append(f"vorkochen, {portions} Portionen" if de else f"cook ahead, {portions} portions")
-        if prep and plan["thaw"]:
-            todo.append(f"{_names(plan['thaw'], locale)} auftauen" if de else f"thaw {_names(plan['thaw'], locale)}")
-        if prep and plan["prep_ahead"]:
-            todo.append(plan["prep_ahead"])
-        if missing and plan["missing"]:
-            todo.append(("fehlt: " if de else "missing: ") + _names(plan["missing"], locale))
-        if todo:
-            lines.append(f"{plan['title']}: {'; '.join(todo)}")
-    if not lines:
-        return None
-    return ("Für morgen" if de else "For tomorrow"), "\n".join(lines)
 
 
 # --- Recipients ---------------------------------------------------------------
@@ -215,66 +178,8 @@ def _group_reminders(
     groups_of: dict[int, int],
     now: datetime,
 ) -> list[tuple[Target, Message]]:
-    local = now.replace(tzinfo=UTC).astimezone(get_zone(group.timezone or get_default_timezone_name()))
-    morning = []
-    evening = []
-    for _membership, user in members:
-        wanted = settings_of(user)
-        if wanted.expiring and (day := _window_day(local, wanted.morning_hour)) is not None:
-            morning.append((user, wanted, day))
-        if (wanted.prep or wanted.missing) and (day := _window_day(local, wanted.evening_hour)) is not None:
-            evening.append((user, wanted, day))
-    if not morning and not evening:
-        return []
-    membership, user = members[0]
-    ctx = GroupContext(db=db, user=user, group=group, membership=membership)
-    found = stock_service.holdings(ctx)
-    items: list[tuple[Target, Message]] = []
-
-    def titled(title: str, user: User) -> str:
-        # Someone in more than one household is told which one
-        return f"{title} · {group.name}" if groups_of.get(user.id, 0) > 1 else title
-
-    expiring_on: dict[date, list[dict]] = {}
-    for user, _wanted, day in morning:
-        if day not in expiring_on:
-            until = day + timedelta(days=1)
-            soon = stock_service.expiring(found.values(), day)
-            expiring_on[day] = [item for item in soon if item["best_before"] <= until]
-        soon = expiring_on[day]
-        if not soon:
-            continue
-        gone = sorted({item["name"] for item in soon if item["best_before"] < day})
-        today = sorted({item["name"] for item in soon if item["best_before"] == day} - set(gone))
-        tomorrow = sorted({item["name"] for item in soon if item["best_before"] > day} - set(gone) - set(today))
-
-        def build(locale: str, gone=gone, today=today, tomorrow=tomorrow, user=user) -> Message:
-            title, body = _expiring_text(locale, gone, today, tomorrow)
-            return Message(titled(title, user), body, f"/g/{group.id}/pantry", f"expiring-{group.id}")
-
-        found_items = _messages(subscriptions, user, build)
-        if found_items and _claim(db, user.id, f"morning:{day.isoformat()}", group.id):
-            items += found_items
-
-    plans_on: dict[date, list[dict]] = {}
-    for user, wanted, day in evening:
-        if day not in plans_on:
-            plans_on[day] = plan_service.tomorrow(ctx, day, found)
-        plans = plans_on[day]
-        if not plans:
-            continue
-        locales = {pick_locale(user.locale, s.locale) for s in subscriptions.get(user.id, [])}
-        if not any(_tomorrow_text(locale, plans, wanted.prep, wanted.missing) for locale in locales):
-            continue
-
-        def build_evening(locale: str, plans=plans, wanted=wanted, user=user) -> Message:
-            title, body = _tomorrow_text(locale, plans, wanted.prep, wanted.missing) or ("", "")
-            return Message(titled(title, user), body, f"/g/{group.id}/plan", f"tomorrow-{group.id}")
-
-        found_items = _messages(subscriptions, user, build_evening)
-        if found_items and _claim(db, user.id, f"evening:{day.isoformat()}", group.id):
-            items += found_items
-    return items
+    """The digests that are due in one household (they come with the tasks)."""
+    return []
 
 
 def run_due(db: Session, now: datetime) -> list[tuple[Target, Message]]:

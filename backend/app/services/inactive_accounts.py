@@ -71,10 +71,12 @@ class Round:
 
 
 def _candidates(db: Session, now: datetime, months: int):
-    """Accounts that are due for a warning or a deletion (not yet deleted)."""
+    """Accounts that are due for a warning or a deletion (not yet deleted, not placeholders)."""
     cutoff = shift_months(now + timedelta(days=WARNING_DAYS), -months)
     seen = func.coalesce(User.last_seen_at, User.created_at)
-    return db.scalars(select(User).where(User.deleted_at.is_(None), seen <= cutoff).order_by(User.id)).all()
+    return db.scalars(
+        select(User).where(User.deleted_at.is_(None), User.placeholder.is_(False), seen <= cutoff).order_by(User.id)
+    ).all()
 
 
 def run_round(db: Session, now: datetime, months: int, dry_run: bool = False) -> Round:

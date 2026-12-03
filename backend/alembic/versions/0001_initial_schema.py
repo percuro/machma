@@ -1,8 +1,8 @@
-"""Initial schema: accounts, households, logs, products, recipes with photos, shopping list
+"""Initial schema: accounts, households with members without an account, logs
 
 Revision ID: 0001
-Revises:
-Create Date: 2026-11-30 09:56:28
+Revises: 
+Create Date: 2026-12-03 08:06:44.018805
 
 """
 from typing import Sequence, Union
@@ -25,7 +25,7 @@ def upgrade() -> None:
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('name', sa.String(length=80), nullable=False),
     sa.Column('timezone', sa.String(length=64), nullable=True),
-    sa.Column('language', sa.String(length=5), nullable=False),
+    sa.Column('day_end_hour', sa.Integer(), server_default='0', nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
@@ -47,6 +47,7 @@ def upgrade() -> None:
     sa.Column('last_seen_at', sa.DateTime(), nullable=True),
     sa.Column('inactivity_warned_at', sa.DateTime(), nullable=True),
     sa.Column('deleted_at', sa.DateTime(), nullable=True),
+    sa.Column('placeholder', sa.Boolean(), server_default='0', nullable=False),
     sa.Column('notify', sa.String(length=500), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
     sa.PrimaryKeyConstraint('id')
@@ -54,17 +55,6 @@ def upgrade() -> None:
     with op.batch_alter_table('users', schema=None) as batch_op:
         batch_op.create_index(batch_op.f('ix_users_email'), ['email'], unique=True)
         batch_op.create_index(batch_op.f('ix_users_username'), ['username'], unique=True)
-
-    op.create_table('aisles',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('group_id', sa.Integer(), nullable=False),
-    sa.Column('name', sa.String(length=60), nullable=False),
-    sa.Column('position', sa.Integer(), nullable=False),
-    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id')
-    )
-    with op.batch_alter_table('aisles', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_aisles_group_id'), ['group_id'], unique=False)
 
     op.create_table('audit_log',
     sa.Column('id', sa.Integer(), nullable=False),
@@ -135,14 +125,17 @@ def upgrade() -> None:
     sa.Column('expires_at', sa.DateTime(), nullable=False),
     sa.Column('used_by_user_id', sa.Integer(), nullable=True),
     sa.Column('used_at', sa.DateTime(), nullable=True),
+    sa.Column('placeholder_user_id', sa.Integer(), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
     sa.ForeignKeyConstraint(['created_by'], ['users.id'], ),
     sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['placeholder_user_id'], ['users.id'], ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['used_by_user_id'], ['users.id'], ),
     sa.PrimaryKeyConstraint('id')
     )
     with op.batch_alter_table('invites', schema=None) as batch_op:
         batch_op.create_index(batch_op.f('ix_invites_group_id'), ['group_id'], unique=False)
+        batch_op.create_index(batch_op.f('ix_invites_placeholder_user_id'), ['placeholder_user_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_invites_token_hash'), ['token_hash'], unique=True)
 
     op.create_table('memberships',
@@ -177,29 +170,6 @@ def upgrade() -> None:
     with op.batch_alter_table('oidc_identities', schema=None) as batch_op:
         batch_op.create_index(batch_op.f('ix_oidc_identities_user_id'), ['user_id'], unique=True)
 
-    op.create_table('recipes',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('group_id', sa.Integer(), nullable=False),
-    sa.Column('title', sa.String(length=160), nullable=False),
-    sa.Column('description', sa.Text(), nullable=True),
-    sa.Column('servings', sa.Integer(), nullable=False),
-    sa.Column('prep_minutes', sa.Integer(), nullable=True),
-    sa.Column('cook_minutes', sa.Integer(), nullable=True),
-    sa.Column('source_url', sa.String(length=500), nullable=True),
-    sa.Column('source_name', sa.String(length=120), nullable=True),
-    sa.Column('notes', sa.Text(), nullable=True),
-    sa.Column('version', sa.Integer(), nullable=False),
-    sa.Column('created_by', sa.Integer(), nullable=False),
-    sa.Column('created_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
-    sa.CheckConstraint('servings > 0', name='ck_recipe_servings'),
-    sa.ForeignKeyConstraint(['created_by'], ['users.id'], ),
-    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id')
-    )
-    with op.batch_alter_table('recipes', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_recipes_group_id'), ['group_id'], unique=False)
-
     op.create_table('security_events',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
@@ -230,22 +200,6 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('user_id', 'kind', 'ref_id', name='uq_sent_notification')
     )
-    op.create_table('units',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('group_id', sa.Integer(), nullable=False),
-    sa.Column('name', sa.String(length=24), nullable=False),
-    sa.Column('plural', sa.String(length=24), nullable=True),
-    sa.Column('name_key', sa.String(length=24), nullable=False),
-    sa.Column('key', sa.String(length=16), nullable=True),
-    sa.Column('kind', sa.String(length=8), nullable=False),
-    sa.Column('factor', sa.String(length=40), nullable=True),
-    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('group_id', 'name_key', name='uq_unit_group_name')
-    )
-    with op.batch_alter_table('units', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_units_group_id'), ['group_id'], unique=False)
-
     op.create_table('user_sessions',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('user_id', sa.Integer(), nullable=False),
@@ -263,23 +217,6 @@ def upgrade() -> None:
         batch_op.create_index(batch_op.f('ix_user_sessions_expires_at'), ['expires_at'], unique=False)
         batch_op.create_index(batch_op.f('ix_user_sessions_token_hash'), ['token_hash'], unique=True)
         batch_op.create_index(batch_op.f('ix_user_sessions_user_id'), ['user_id'], unique=False)
-
-    op.create_table('cook_log',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('group_id', sa.Integer(), nullable=False),
-    sa.Column('recipe_id', sa.Integer(), nullable=False),
-    sa.Column('user_id', sa.Integer(), nullable=False),
-    sa.Column('cooked_on', sa.Date(), nullable=False),
-    sa.Column('servings', sa.Integer(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
-    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
-    sa.ForeignKeyConstraint(['recipe_id'], ['recipes.id'], ondelete='CASCADE'),
-    sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
-    sa.PrimaryKeyConstraint('id')
-    )
-    with op.batch_alter_table('cook_log', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_cook_log_group_id'), ['group_id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_cook_log_recipe_id'), ['recipe_id'], unique=False)
 
     op.create_table('oidc_login_states',
     sa.Column('id', sa.Integer(), nullable=False),
@@ -305,21 +242,6 @@ def upgrade() -> None:
         batch_op.create_index(batch_op.f('ix_oidc_login_states_expires_at'), ['expires_at'], unique=False)
         batch_op.create_index(batch_op.f('ix_oidc_login_states_state_hash'), ['state_hash'], unique=True)
 
-    op.create_table('products',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('group_id', sa.Integer(), nullable=False),
-    sa.Column('name', sa.String(length=120), nullable=False),
-    sa.Column('name_key', sa.String(length=120), nullable=False),
-    sa.Column('aisle_id', sa.Integer(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
-    sa.ForeignKeyConstraint(['aisle_id'], ['aisles.id'], ondelete='SET NULL'),
-    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('group_id', 'name_key', name='uq_product_group_name')
-    )
-    with op.batch_alter_table('products', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_products_group_id'), ['group_id'], unique=False)
-
     op.create_table('push_subscriptions',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('user_id', sa.Integer(), nullable=False),
@@ -339,165 +261,28 @@ def upgrade() -> None:
         batch_op.create_index(batch_op.f('ix_push_subscriptions_session_id'), ['session_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_push_subscriptions_user_id'), ['user_id'], unique=False)
 
-    op.create_table('recipe_photos',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('group_id', sa.Integer(), nullable=False),
-    sa.Column('recipe_id', sa.Integer(), nullable=False),
-    sa.Column('position', sa.Integer(), nullable=False),
-    sa.Column('file', sa.String(length=64), nullable=False),
-    sa.Column('bytes', sa.Integer(), nullable=False),
-    sa.Column('width', sa.Integer(), nullable=False),
-    sa.Column('height', sa.Integer(), nullable=False),
-    sa.Column('created_by', sa.Integer(), nullable=False),
-    sa.Column('created_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
-    sa.CheckConstraint('bytes > 0', name='ck_photo_bytes'),
-    sa.ForeignKeyConstraint(['created_by'], ['users.id'], ),
-    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
-    sa.ForeignKeyConstraint(['recipe_id'], ['recipes.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('file')
-    )
-    with op.batch_alter_table('recipe_photos', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_recipe_photos_group_id'), ['group_id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_recipe_photos_recipe_id'), ['recipe_id'], unique=False)
-
-    op.create_table('recipe_tags',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('group_id', sa.Integer(), nullable=False),
-    sa.Column('recipe_id', sa.Integer(), nullable=False),
-    sa.Column('name', sa.String(length=40), nullable=False),
-    sa.Column('name_key', sa.String(length=40), nullable=False),
-    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
-    sa.ForeignKeyConstraint(['recipe_id'], ['recipes.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('recipe_id', 'name_key', name='uq_recipe_tag')
-    )
-    with op.batch_alter_table('recipe_tags', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_recipe_tags_group_id'), ['group_id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_recipe_tags_recipe_id'), ['recipe_id'], unique=False)
-
-    op.create_table('steps',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('group_id', sa.Integer(), nullable=False),
-    sa.Column('recipe_id', sa.Integer(), nullable=False),
-    sa.Column('position', sa.Integer(), nullable=False),
-    sa.Column('text', sa.Text(), nullable=False),
-    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
-    sa.ForeignKeyConstraint(['recipe_id'], ['recipes.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id')
-    )
-    with op.batch_alter_table('steps', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_steps_group_id'), ['group_id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_steps_recipe_id'), ['recipe_id'], unique=False)
-
-    op.create_table('ingredients',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('group_id', sa.Integer(), nullable=False),
-    sa.Column('recipe_id', sa.Integer(), nullable=False),
-    sa.Column('position', sa.Integer(), nullable=False),
-    sa.Column('section', sa.String(length=80), nullable=True),
-    sa.Column('amount', sa.String(length=40), nullable=True),
-    sa.Column('unit_id', sa.Integer(), nullable=True),
-    sa.Column('product_id', sa.Integer(), nullable=False),
-    sa.Column('note', sa.String(length=200), nullable=True),
-    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
-    sa.ForeignKeyConstraint(['product_id'], ['products.id'], ),
-    sa.ForeignKeyConstraint(['recipe_id'], ['recipes.id'], ondelete='CASCADE'),
-    sa.ForeignKeyConstraint(['unit_id'], ['units.id'], ),
-    sa.PrimaryKeyConstraint('id')
-    )
-    with op.batch_alter_table('ingredients', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_ingredients_group_id'), ['group_id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_ingredients_product_id'), ['product_id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_ingredients_recipe_id'), ['recipe_id'], unique=False)
-
-    op.create_table('shopping_items',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('group_id', sa.Integer(), nullable=False),
-    sa.Column('product_id', sa.Integer(), nullable=False),
-    sa.Column('amount', sa.String(length=40), nullable=True),
-    sa.Column('unit_id', sa.Integer(), nullable=True),
-    sa.Column('note', sa.String(length=200), nullable=True),
-    sa.Column('recipe_id', sa.Integer(), nullable=True),
-    sa.Column('checked', sa.Boolean(), nullable=False),
-    sa.Column('checked_at', sa.DateTime(), nullable=True),
-    sa.Column('checked_by', sa.Integer(), nullable=True),
-    sa.Column('version', sa.Integer(), nullable=False),
-    sa.Column('created_by', sa.Integer(), nullable=False),
-    sa.Column('created_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
-    sa.ForeignKeyConstraint(['checked_by'], ['users.id'], ),
-    sa.ForeignKeyConstraint(['created_by'], ['users.id'], ),
-    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
-    sa.ForeignKeyConstraint(['product_id'], ['products.id'], ),
-    sa.ForeignKeyConstraint(['recipe_id'], ['recipes.id'], ondelete='SET NULL'),
-    sa.ForeignKeyConstraint(['unit_id'], ['units.id'], ),
-    sa.PrimaryKeyConstraint('id')
-    )
-    with op.batch_alter_table('shopping_items', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_shopping_items_group_id'), ['group_id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_shopping_items_product_id'), ['product_id'], unique=False)
-
     # ### end Alembic commands ###
 
 
 def downgrade() -> None:
     """Downgrade schema."""
     # ### commands auto generated by Alembic - please adjust! ###
-    with op.batch_alter_table('shopping_items', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_shopping_items_product_id'))
-        batch_op.drop_index(batch_op.f('ix_shopping_items_group_id'))
-
-    op.drop_table('shopping_items')
-    with op.batch_alter_table('ingredients', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_ingredients_recipe_id'))
-        batch_op.drop_index(batch_op.f('ix_ingredients_product_id'))
-        batch_op.drop_index(batch_op.f('ix_ingredients_group_id'))
-
-    op.drop_table('ingredients')
-    with op.batch_alter_table('steps', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_steps_recipe_id'))
-        batch_op.drop_index(batch_op.f('ix_steps_group_id'))
-
-    op.drop_table('steps')
-    with op.batch_alter_table('recipe_tags', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_recipe_tags_recipe_id'))
-        batch_op.drop_index(batch_op.f('ix_recipe_tags_group_id'))
-
-    op.drop_table('recipe_tags')
-    with op.batch_alter_table('recipe_photos', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_recipe_photos_recipe_id'))
-        batch_op.drop_index(batch_op.f('ix_recipe_photos_group_id'))
-
-    op.drop_table('recipe_photos')
     with op.batch_alter_table('push_subscriptions', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_push_subscriptions_user_id'))
         batch_op.drop_index(batch_op.f('ix_push_subscriptions_session_id'))
 
     op.drop_table('push_subscriptions')
-    with op.batch_alter_table('products', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_products_group_id'))
-
-    op.drop_table('products')
     with op.batch_alter_table('oidc_login_states', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_oidc_login_states_state_hash'))
         batch_op.drop_index(batch_op.f('ix_oidc_login_states_expires_at'))
 
     op.drop_table('oidc_login_states')
-    with op.batch_alter_table('cook_log', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_cook_log_recipe_id'))
-        batch_op.drop_index(batch_op.f('ix_cook_log_group_id'))
-
-    op.drop_table('cook_log')
     with op.batch_alter_table('user_sessions', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_user_sessions_user_id'))
         batch_op.drop_index(batch_op.f('ix_user_sessions_token_hash'))
         batch_op.drop_index(batch_op.f('ix_user_sessions_expires_at'))
 
     op.drop_table('user_sessions')
-    with op.batch_alter_table('units', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_units_group_id'))
-
-    op.drop_table('units')
     op.drop_table('sent_notifications')
     with op.batch_alter_table('security_events', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_security_events_target_user_id'))
@@ -506,10 +291,6 @@ def downgrade() -> None:
         batch_op.drop_index(batch_op.f('ix_security_events_actor_user_id'))
 
     op.drop_table('security_events')
-    with op.batch_alter_table('recipes', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_recipes_group_id'))
-
-    op.drop_table('recipes')
     with op.batch_alter_table('oidc_identities', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_oidc_identities_user_id'))
 
@@ -521,6 +302,7 @@ def downgrade() -> None:
     op.drop_table('memberships')
     with op.batch_alter_table('invites', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_invites_token_hash'))
+        batch_op.drop_index(batch_op.f('ix_invites_placeholder_user_id'))
         batch_op.drop_index(batch_op.f('ix_invites_group_id'))
 
     op.drop_table('invites')
@@ -539,10 +321,6 @@ def downgrade() -> None:
         batch_op.drop_index(batch_op.f('ix_audit_log_created_at'))
 
     op.drop_table('audit_log')
-    with op.batch_alter_table('aisles', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_aisles_group_id'))
-
-    op.drop_table('aisles')
     with op.batch_alter_table('users', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_users_username'))
         batch_op.drop_index(batch_op.f('ix_users_email'))
