@@ -1,0 +1,53 @@
+from pydantic import BaseModel, Field
+
+from app.schemas.auth import Email
+
+
+class GroupCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    # Language of the units and aisles the household starts with; default: the account's language
+    language: str | None = Field(default=None, pattern=r"^(de|en)$")
+
+
+class GroupUpdate(BaseModel):
+    """Only the fields that are sent change; timezone null = the instance default."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    timezone: str | None = Field(default=None, max_length=64)
+
+
+class MemberRead(BaseModel):
+    user_id: int
+    username: str
+    display_name: str
+    role: str
+    active: bool
+    # The account was deleted; what it entered stays under an anonymous name
+    deleted: bool = False
+
+
+class MemberUpdate(BaseModel):
+    role: str | None = Field(default=None, pattern=r"^(admin|member)$")
+    active: bool | None = None
+
+
+class InviteCreate(BaseModel):
+    """Optional body of a new household link: send it by e-mail as well."""
+
+    email: Email | None = None
+
+
+class GroupRead(BaseModel):
+    id: int
+    name: str
+    timezone: str | None
+    effective_timezone: str
+    language: str
+    today: str
+    my_role: str
+    members: list[MemberRead]
+
+
+class GroupDelete(BaseModel):
+    # The household's name, typed again as confirmation
+    name: str = Field(min_length=1, max_length=80)

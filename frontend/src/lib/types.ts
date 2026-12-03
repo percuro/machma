@@ -1,0 +1,758 @@
+export interface GroupBrief {
+  id: number;
+  name: string;
+  role: 'admin' | 'member';
+}
+
+export interface Me {
+  id: number;
+  username: string;
+  display_name: string;
+  locale: 'de' | 'en' | null;
+  role: 'admin' | 'user';
+  /** Confirmed address, and one waiting for confirmation */
+  email: string | null;
+  email_pending: string | null;
+  groups: GroupBrief[];
+  today: string;
+  timezone: string;
+  /** false: logs in through the OIDC provider only */
+  has_password: boolean;
+  oidc?: OidcLink | null;
+}
+
+/** The account's link to the OIDC provider, as the provider last described it */
+export interface OidcLink {
+  email: string | null;
+  preferred_username: string | null;
+  linked_at: string;
+}
+
+export interface Member {
+  user_id: number;
+  username: string;
+  display_name: string;
+  role: 'admin' | 'member';
+  active: boolean;
+  /** The account was deleted; what it entered stays under an anonymous name */
+  deleted: boolean;
+}
+
+export interface Group {
+  id: number;
+  name: string;
+  timezone: string | null;
+  effective_timezone: string;
+  /** Language of the units and aisles the household started with */
+  language: 'de' | 'en';
+  today: string;
+  my_role: 'admin' | 'member';
+  members: Member[];
+}
+
+export interface AuditEntry {
+  id: number;
+  user_id: number;
+  entity: string;
+  entity_id: number;
+  action: string;
+  diff: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface Meta {
+  version: string;
+  registration: 'invite' | 'open';
+  setup_needed: boolean;
+  links: { imprint_url: string | null; privacy_url: string | null; terms_url: string | null };
+  limits: {
+    groups_per_user: number | null;
+    members_per_group: number | null;
+  };
+  /** E-mail is set up: forgotten password, addresses, links by mail */
+  mail: boolean;
+  /** Web Push: the key for subscribing; null = push notifications are off on this instance */
+  vapid_public_key: string | null;
+  /** Accounts unused for this many months are deleted after a warning; null = never */
+  inactive_delete_months: number | null;
+  /** Passwords can be used */
+  password_login: boolean;
+  /** Recipes can be read from a web address */
+  url_import: boolean;
+  /** Recipes can be read from photos and texts by a model (the operator brought a key) */
+  ai_import: boolean;
+  /** The recipe catalogue that ships with the app, and whether it shows pictures */
+  catalog?: boolean;
+  catalog_images?: boolean;
+  /** Login through an OIDC provider; null = not set up. label: name on the button */
+  oidc: { label: string | null } | null;
+}
+
+export interface DeviceSession {
+  id: number;
+  created_at: string;
+  last_seen_at: string | null;
+  device: string | null;
+  current: boolean;
+  /** How the session was started */
+  auth_method: 'password' | 'oidc';
+}
+
+export interface DeletionPreview {
+  groups_deleted: { id: number; name: string }[];
+  admin_handover: { group_id: number; group_name: string; new_admin_name: string }[];
+  groups_kept: { id: number; name: string }[];
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  display_name: string;
+  email: string | null;
+  role: 'admin' | 'user';
+  is_active: boolean;
+  created_at: string;
+  last_seen_at: string | null;
+  group_count: number;
+  /** The day a warned, unused account will be deleted */
+  deletion_due: string | null;
+  /** false = logs in through the OIDC provider only */
+  has_password: boolean;
+  oidc_linked: boolean;
+}
+
+export interface InvitationCreated {
+  id: number;
+  purpose: 'signup' | 'password_reset';
+  url: string;
+  expires_at: string;
+  email_sent: boolean;
+}
+
+export interface GroupInviteCreated {
+  url: string;
+  expires_at: string;
+  email_sent: boolean;
+}
+
+export interface InvitationRead {
+  id: number;
+  purpose: 'signup' | 'password_reset';
+  role: 'admin' | 'user' | null;
+  note: string | null;
+  email: string | null;
+  target_username: string | null;
+  created_by_username: string | null;
+  created_at: string;
+  expires_at: string;
+}
+
+/** Open registration with e-mail: the account follows once the link in the mail is used */
+export interface RegistrationPending {
+  email: string;
+}
+
+export type InvitationKind = 'group' | 'signup' | 'password_reset' | 'verify_email' | 'registration';
+
+export interface InvitationInfo {
+  kind: InvitationKind;
+  group_name: string | null;
+  username: string | null;
+  /** verify_email, registration: the address being confirmed */
+  email: string | null;
+  expires_at: string;
+}
+
+/** Which reminders the account wants; empty until the first reminders exist */
+/** Which reminders an account wants; the hours are in each household's time zone. */
+export interface NotifySettings {
+  expiring: boolean;
+  morning_hour: number;
+  prep: boolean;
+  missing: boolean;
+  evening_hour: number;
+}
+
+export interface NotificationsState {
+  settings: NotifySettings;
+  /** This login receives push notifications */
+  this_device: boolean;
+  devices: number;
+}
+
+/** Security log: logins and changes to accounts */
+export type SecurityDetails = Record<string, string | number | boolean | null>;
+
+export interface SecurityEvent {
+  id: number;
+  created_at: string;
+  event: string;
+  actor_user_id: number | null;
+  actor_username: string | null;
+  target_user_id: number | null;
+  target_username: string | null;
+  /** Only for failed attempts and blocks, shortened: IPv4 /24, IPv6 /48 */
+  ip_prefix: string | null;
+  details: SecurityDetails;
+}
+
+export interface SecurityEventPage {
+  events: SecurityEvent[];
+  next_before_id: number | null;
+  /** SECURITY_LOG_DAYS: how long entries are kept */
+  retention_days: number;
+}
+
+/** An entry about the own account; an instance admin who acted stays unnamed */
+export interface OwnSecurityEvent {
+  id: number;
+  created_at: string;
+  event: string;
+  actor: 'self' | 'admin' | null;
+  ip_prefix: string | null;
+  details: SecurityDetails;
+}
+
+export interface OwnSecurityEventPage {
+  events: OwnSecurityEvent[];
+  next_before_id: number | null;
+}
+
+// ---------- Kitchen: units, aisles, products, recipes, the shopping list ----------
+
+/** An exact amount as the server sends it: "200", "3/2", "1/3" */
+export type Amount = string;
+
+export interface Unit {
+  id: number;
+  name: string;
+  /** From two on ("2 Zehen"); null = like the name */
+  plural: string | null;
+  kind: 'mass' | 'volume' | 'count';
+  factor: Amount | null;
+}
+
+/** A unit in the household's list of units */
+export interface UnitListed extends Unit {
+  /** Made from the built-in catalogue: lines find it by all its usual spellings */
+  catalog: boolean;
+  /** Recipes that use it, and everything that does */
+  recipes: number;
+  uses: number;
+}
+
+export interface Aisle {
+  id: number;
+  name: string;
+  position: number;
+}
+
+export interface Product {
+  id: number;
+  name: string;
+  aisle_id: number | null;
+  /** Recipes that use it */
+  recipes: number;
+  /** Whether the pantry keeps count of it: null = not asked yet, false = never */
+  tracked: boolean | null;
+  /** Only there or used up, no amounts */
+  presence_only: boolean;
+  /** null = counted in pieces */
+  stock_unit: Unit | null;
+  min_amount: Amount | null;
+  location_id: number | null;
+  shelf_days: number | null;
+  /** Food groups for dislikes and allergies; set: said by the household, else from the name */
+  food_groups: string[];
+  food_groups_set: boolean;
+}
+
+export interface FoodGroup {
+  key: string;
+  name: string;
+  /** One of the 14 allergens declared in the EU */
+  allergen: boolean;
+  /** Avoiding it avoids these too ("meat": pork, beef …) */
+  parts: string[];
+}
+
+export type DislikeLevel = 'dislike' | 'allergy';
+
+export interface Dislike {
+  product_id: number | null;
+  food_group: string | null;
+  name: string;
+  level: DislikeLevel;
+}
+
+/** Someone the household cooks for: a member, or a person without a login */
+export interface Eater {
+  id: number;
+  name: string;
+  member: boolean;
+  me: boolean;
+  dislikes: Dislike[];
+}
+
+/** Someone a recipe does not suit, and what in it */
+export interface TasteConflict {
+  eater_id: number;
+  name: string;
+  level: DislikeLevel;
+  items: string[];
+}
+
+export interface Ingredient {
+  id: number;
+  section: string | null;
+  amount: Amount | null;
+  unit: Unit | null;
+  product: { id: number; name: string };
+  note: string | null;
+  /** What the pantry has of the product; null when it does not keep count of it */
+  stock?: IngredientStock | null;
+}
+
+export interface IngredientStock {
+  present: boolean;
+  /** In the ingredient's unit; null when the two cannot be compared */
+  available: Amount | null;
+  /** Only there or used up, no amounts */
+  presence_only: boolean;
+}
+
+export interface Photo {
+  id: number;
+  file: string;
+  width: number;
+  height: number;
+  /** Whose picture it is, when it is not the household's own (a catalogue picture) */
+  credit?: string | null;
+  license?: string | null;
+  source_url?: string | null;
+}
+
+export interface RecipeSummary {
+  id: number;
+  title: string;
+  servings: number;
+  prep_minutes: number | null;
+  cook_minutes: number | null;
+  tags: string[];
+  /** File of the cover photo */
+  photo: string | null;
+  products: string[];
+  last_cooked_on: string | null;
+  cooked_count: number;
+  created_at: string;
+  /** The household's mean (one decimal), how many rated, and the own stars */
+  rating: number | null;
+  rating_count: number;
+  my_rating: number | null;
+  /** Whom it does not suit, allergies first (left out where the server does not say) */
+  tastes?: TasteConflict[];
+}
+
+export interface ApiKey {
+  id: number;
+  label: string;
+  group_id: number;
+  group_name: string;
+  scopes: ('read' | 'shopping')[];
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface ApiKeyCreated extends ApiKey {
+  /** Shown once */
+  token: string;
+}
+
+export interface Rating {
+  user_id: number;
+  name: string;
+  stars: number;
+}
+
+export interface Recipe extends RecipeSummary {
+  description: string | null;
+  source_url: string | null;
+  source_name: string | null;
+  /** What the licence of a catalogue recipe asks to keep: licence, whom to name, what was changed */
+  source_license?: string | null;
+  source_license_url?: string | null;
+  source_credit?: string | null;
+  source_note?: string | null;
+  catalog_id?: string | null;
+  notes: string | null;
+  prep_ahead: string | null;
+  ingredients: Ingredient[];
+  steps: string[];
+  photos: Photo[];
+  version: number;
+  created_by: number;
+  updated_at: string;
+  /** Every rating, the highest first */
+  ratings: Rating[];
+}
+
+export interface IngredientLine {
+  text: string;
+  section: string | null;
+}
+
+export interface RecipeWrite {
+  title: string;
+  description: string | null;
+  servings: number;
+  prep_minutes: number | null;
+  cook_minutes: number | null;
+  source_url: string | null;
+  source_name: string | null;
+  notes: string | null;
+  prep_ahead?: string | null;
+  tags: string[];
+  ingredients: IngredientLine[];
+  steps: string[];
+  version?: number | null;
+  /** Saving a catalogue recipe: the server keeps its source and licence */
+  catalog_id?: string | null;
+}
+
+/** What a web page says about a recipe; fills the form */
+export interface RecipeDraft {
+  title: string;
+  description: string | null;
+  servings: number | null;
+  prep_minutes: number | null;
+  cook_minutes: number | null;
+  source_url: string | null;
+  source_name: string | null;
+  tags: string[];
+  ingredients: IngredientLine[];
+  steps: string[];
+  image_url: string | null;
+  /** What a model could not read with certainty; shown above the form */
+  warnings: string[];
+  /** From the catalogue: notes and what to do the day before, its id, whether it has a picture, its licence */
+  notes?: string | null;
+  prep_ahead?: string | null;
+  catalog_id?: string | null;
+  catalog_image?: boolean;
+  license?: string | null;
+}
+
+/** A recipe of the catalogue in a list; nothing of it is the household's until it is saved */
+export interface CatalogCard {
+  id: string;
+  title: string;
+  lang: 'de' | 'en';
+  /** "wikibooks" or "own" (the app's own collection) */
+  source: string;
+  servings: number | null;
+  minutes: number | null;
+  tags: string[];
+  image: boolean;
+  reviewed: boolean;
+  /** Lines (salt, pepper and water left out) that are in the pantry now, of how many */
+  have: number | null;
+  of: number | null;
+  tastes: TasteConflict[];
+  saved_recipe_id: number | null;
+}
+
+export interface CatalogPage {
+  recipes: CatalogCard[];
+  more: boolean;
+}
+
+export interface CatalogRecipe extends CatalogCard {
+  description: string | null;
+  ingredients: IngredientLine[];
+  steps: string[];
+  notes: string | null;
+  prep_ahead: string | null;
+  prep_minutes: number | null;
+  cook_minutes: number | null;
+  url: string | null;
+  license: string;
+  license_url: string | null;
+  credit: string | null;
+  image_credit: { credit: string | null; license: string | null; license_url: string | null; page: string | null } | null;
+  dismissed: boolean;
+}
+
+/** How the server will understand a line */
+export interface ParsedLine {
+  text: string;
+  amount: Amount | null;
+  unit: string | null;
+  product: string;
+  known: boolean;
+  note: string | null;
+}
+
+export interface ShoppingItem {
+  id: number;
+  product: { id: number; name: string };
+  aisle_id: number | null;
+  amount: Amount | null;
+  unit: Unit | null;
+  note: string | null;
+  recipe: { id: number; title: string } | null;
+  checked: boolean;
+  version: number;
+  /** Put into the pantry already (or skipped there) */
+  stocked: boolean;
+  /** Whether the pantry keeps count of the product: null = not asked yet, false = never */
+  tracked: boolean | null;
+}
+
+export interface ShoppingList {
+  items: ShoppingItem[];
+}
+
+// ---------- Pantry ----------
+
+export interface StorageLocation {
+  id: number;
+  name: string;
+  position: number;
+  /** A freezer: what goes in notes the day it was frozen */
+  frozen: boolean;
+}
+
+export interface StockEntry {
+  id: number;
+  location_id: number | null;
+  /** In the product's stock unit; null for a product that is only there or not */
+  amount: Amount | null;
+  best_before: string | null;
+  opened_on: string | null;
+  frozen_on: string | null;
+  created_at: string;
+}
+
+export interface PantryProduct {
+  product: { id: number; name: string };
+  tracked: boolean | null;
+  presence_only: boolean;
+  /** Leftovers of a recipe, counted in portions */
+  leftovers?: boolean;
+  /** null = pieces */
+  unit: Unit | null;
+  /** null for a product that is only there or not */
+  total: Amount | null;
+  present: boolean;
+  /** What the entries there now were bought with */
+  bought: Amount | null;
+  min_amount: Amount | null;
+  low: boolean;
+  location_id: number | null;
+  shelf_days: number | null;
+  units: { unit: Unit; amount: Amount }[];
+  /** Sent back with a count */
+  version: number;
+  /** Opened first, then the earliest date */
+  entries: StockEntry[];
+  /** Shown while a booking of this product waits on the device */
+  waiting?: boolean;
+}
+
+export interface Pantry {
+  locations: StorageLocation[];
+  products: PantryProduct[];
+  /** Past its date or within three days */
+  soon: { product_id: number; name: string; entry_id: number; best_before: string }[];
+}
+
+export interface Short {
+  product_id: number;
+  name: string;
+  amount: Amount;
+  unit: Unit | null;
+}
+
+export interface Booked {
+  batch: number | null;
+  short: Short[];
+  replayed: boolean;
+}
+
+export interface Suggestion {
+  ingredient_id: number;
+  product: { id: number; name: string };
+  presence_only: boolean;
+  amount: Amount | null;
+  unit: Unit | null;
+  stock_amount: Amount | null;
+  stock_unit: Unit | null;
+  available: Amount | null;
+  present: boolean;
+  state: 'enough' | 'short' | 'missing' | 'unknown';
+}
+
+export interface JournalLine {
+  id: number;
+  batch: number;
+  kind: 'purchase' | 'consume' | 'spoiled' | 'correct' | 'move' | 'open';
+  product: { id: number; name: string };
+  change: Amount | null;
+  presence: number | null;
+  recipe_id: number | null;
+  user: string | null;
+  created_at: string;
+  undone: boolean;
+}
+
+export interface Journal {
+  lines: JournalLine[];
+  next: number | null;
+}
+
+// ---------- Meal plan ----------
+
+export interface MealSlot {
+  id: number;
+  name: string;
+  position: number;
+}
+
+/** How far the pantry covers a recipe for the planned portions */
+export interface Cover {
+  missing: number;
+  short: number;
+  /** Ingredients the pantry cannot tell about */
+  unknown: number;
+  all_there: boolean;
+  /** Products running out soon that the recipe uses */
+  uses_soon: string[];
+}
+
+export type PlanKind = 'recipe' | 'leftovers' | 'note';
+
+export interface PlanEntry {
+  id: number;
+  /** "2026-11-24" */
+  day: string;
+  slot_id: number | null;
+  position: number;
+  kind: PlanKind;
+  title: string | null;
+  recipe: RecipeSummary | null;
+  product_id: number | null;
+  servings: number | null;
+  note: string | null;
+  done: boolean;
+  shopped: boolean;
+  cover: Cover | null;
+  leftovers: { available: Amount; best_before: string | null } | null;
+  /** A recipe cooked ahead for later meals */
+  prep?: PlanPrep | null;
+  /** Leftovers of a recipe cooked ahead: the day it is cooked */
+  prep_entry?: { id: number; day: string; slot_id: number | null; done: boolean } | null;
+  version: number;
+}
+
+export interface PlanPrep {
+  meals: { id: number; day: string; slot_id: number | null; servings: number | null; done: boolean }[];
+  /** Portions frozen beyond the meals */
+  freeze: number;
+  /** When cooked: portions to keep, and how many of them into the freezer */
+  leftovers: number;
+  to_freezer: number;
+}
+
+export interface Expiring {
+  product_id: number;
+  name: string;
+  entry_id: number;
+  best_before: string;
+  amount: Amount | null;
+  unit: Unit | null;
+  location_id: number | null;
+  leftovers: boolean;
+  planned: { entry_id: number; day: string; title: string | null }[];
+}
+
+export interface LeftoversInPantry {
+  product_id: number;
+  name: string;
+  recipe_id: number | null;
+  available: Amount;
+  best_before: string | null;
+}
+
+export interface PlanWeek {
+  /** The Monday */
+  start: string;
+  today: string;
+  slots: MealSlot[];
+  entries: PlanEntry[];
+  expiring: Expiring[];
+  leftovers: LeftoversInPantry[];
+  /** What to do today for tomorrow's recipes */
+  tomorrow: TomorrowNote[];
+}
+
+export interface TomorrowNote {
+  entry_id: number;
+  /** null: leftovers of a recipe that has been deleted */
+  recipe_id: number | null;
+  title: string;
+  /** Only in the freezer: take out today */
+  thaw: string[];
+  prep_ahead: string | null;
+  /** Missing and not on the shopping list */
+  missing: string[];
+  /** Cooked ahead for later meals: portions to cook */
+  cook_ahead?: number | null;
+}
+
+export interface CookSuggestion {
+  recipe: RecipeSummary;
+  cover: Cover;
+}
+
+export interface PlanNeed {
+  product: { id: number; name: string };
+  unit: Unit | null;
+  needed: Amount | null;
+  in_stock: Amount | null;
+  stock_known: boolean;
+  on_list: Amount | null;
+  listed: boolean;
+  to_buy: Amount | null;
+  covered: boolean;
+  recipes: string[];
+  entry_ids: number[];
+}
+
+export interface PlanShoppingPreview {
+  start: string;
+  end: string;
+  entries: (PlanEntry & { included: boolean })[];
+  lines: PlanNeed[];
+}
+
+/** A barcode the household knows: which product, what one pack holds (amount null: not known). */
+export interface BarcodeCode {
+  code: string;
+  product: { id: number; name: string };
+  amount: Amount | null;
+  unit: Unit | null;
+}
+
+export interface BarcodeLookup {
+  code: string;
+  known: boolean;
+  product: { id: number; name: string } | null;
+  amount: Amount | null;
+  unit: Unit | null;
+  /** What Open Food Facts calls it; product: one of the household with that name */
+  suggestion: { name: string; brand: string | null; pack: string | null; product: { id: number; name: string } | null } | null;
+  /** Why there is no suggestion */
+  lookup: 'off' | 'not_found' | 'failed' | 'limited' | 'found' | null;
+}
