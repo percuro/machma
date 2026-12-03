@@ -1,5 +1,5 @@
 /*
- * Icons of fahrma, pomale, kochma and mochma: one set, drawn on a 24 px grid with a 2 px stroke and
+ * Icons of fahrma, pomale and kochma: one set, drawn on a 24 px grid with a 2 px stroke and
  * round ends; the colour comes from the text. This file is identical in all projects.
  * See docs/design-language.md.
  */
@@ -83,9 +83,6 @@ export const CheckIcon = () => (
 );
 export const PlusIcon = () => (
   <svg {...base}><path d="M12 5v14M5 12h14" /></svg>
-);
-export const BarcodeIcon = () => (
-  <svg {...base}><path d="M4 6v12M8 6v12M11 6v12M15 6v12M18 6v12M21 6v12" /></svg>
 );
 export const MinusIcon = () => (
   <svg {...base}><path d="M5 12h14" /></svg>
