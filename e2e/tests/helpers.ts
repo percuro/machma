@@ -174,3 +174,62 @@ export async function axeViolations(page: Page, label: string): Promise<string[]
   const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return result.violations.map((v) => `${label}: ${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')}`);
 }
+
+export interface TaskRead {
+  id: number;
+  title: string;
+  version: number;
+  due_on: string | null;
+  assignee_id: number | null;
+}
+
+/** The household's day, as the server counts it. */
+export async function householdToday(request: APIRequestContext, groupId: number): Promise<string> {
+  const response = await request.get(`/api/v1/groups/${groupId}`);
+  return ((await response.json()) as { today: string }).today;
+}
+
+export function addDays(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export async function createList(request: APIRequestContext, groupId: number, name: string) {
+  return created<{ id: number; name: string }>(await request.post(`/api/v1/groups/${groupId}/lists`, { data: { name } }));
+}
+
+export async function createTask(request: APIRequestContext, groupId: number, data: Record<string, unknown>) {
+  return created<TaskRead>(await request.post(`/api/v1/groups/${groupId}/tasks`, { data }));
+}
+
+/** A person without an account (a child) in the household. */
+export async function addChild(request: APIRequestContext, groupId: number, name: string): Promise<number> {
+  const added = await created<Group>(await request.post(`/api/v1/groups/${groupId}/members`, { data: { display_name: name } }));
+  return added.members.find((m) => m.display_name === name)!.user_id;
+}
+
+/**
+ * A list "Wohnung" with something of every kind: overdue, due today in turns with a child,
+ * soon, counted from when it was done, and a one-off task for some day.
+ */
+export async function fillHousehold(request: APIRequestContext, groupId: number, me: number, child: number) {
+  const today = await householdToday(request, groupId);
+  const list = await createList(request, groupId, 'Wohnung');
+  const base = { list_id: list.id };
+  const tasks = {
+    overdue: await createTask(request, groupId, { ...base, title: 'Pflanzen gießen', due_on: addDays(today, -2), assign_mode: 'person', assignee_id: me }),
+    turns: await createTask(request, groupId, {
+      ...base, title: 'Bad putzen', rule: { freq: 'week' }, anchor_on: today, assign_mode: 'rotation', rotation: [me, child],
+    }),
+    child: await createTask(request, groupId, {
+      ...base, title: 'Zimmer aufräumen', rule: { freq: 'day' }, anchor_on: today, assign_mode: 'person', assignee_id: child,
+    }),
+    soon: await createTask(request, groupId, { ...base, title: 'Bettwäsche wechseln', due_on: addDays(today, 3) }),
+    floating: await createTask(request, groupId, {
+      ...base, title: 'Wasserfilter tauschen', rule: { freq: 'month', interval: 3, base: 'floating' }, anchor_on: addDays(today, 20),
+    }),
+    someday: await createTask(request, groupId, { ...base, title: 'Gewürzregal ausmisten' }),
+  };
+  return { today, list, tasks };
+}

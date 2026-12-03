@@ -5,9 +5,18 @@ export interface ConfirmOptions {
   danger?: boolean;
 }
 
+/** A button in a toast: "Undo" after ticking off. */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface Feedback {
-  /** Short confirmation after an action, announced to screen readers. */
-  toast: (message: string) => void;
+  /**
+   * Short confirmation after an action, announced to screen readers. With actions it stays
+   * longer (6 s), so there is time to reach them.
+   */
+  toast: (message: string, actions?: ToastAction[]) => void;
   /** Accessible replacement for window.confirm. */
   confirm: (message: string, options?: ConfirmOptions) => Promise<boolean>;
 }

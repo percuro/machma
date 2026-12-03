@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { anonymousPage, APP_NAME, createHousehold } from './helpers';
+import { anonymousPage, APP_NAME, createHousehold, fillHousehold } from './helpers';
 
 /** The pages of a household with something in it, and the profile. */
 async function pagesOf(page: Page) {
@@ -10,8 +10,15 @@ async function pagesOf(page: Page) {
   expect(added.status()).toBe(201);
   const child = ((await added.json()) as { members: { user_id: number; display_name: string }[] }).members.find((m) => m.display_name === 'Emma')!;
   expect((await page.request.post(`/api/v1/groups/${group.id}/members/${child.user_id}/invite`)).status()).toBe(201);
+  const { list, tasks } = await fillHousehold(page.request, group.id, group.members[0].user_id, child.user_id);
+  // Something in the log for the distribution
+  const done = await page.request.post(`/api/v1/groups/${group.id}/tasks/${tasks.child.id}/done`, { data: { version: tasks.child.version } });
+  expect(done.status()).toBe(200);
   const g = `/g/${group.id}`;
-  return [`${g}/today`, `${g}/lists`, `${g}/distribution`, `${g}/household`, '/profile'];
+  return [
+    `${g}/today`, `${g}/lists`, `${g}/lists/${list.id}`, `${g}/tasks/${tasks.turns.id}`, `${g}/tasks/new`,
+    `${g}/distribution`, `${g}/household`, '/profile',
+  ];
 }
 
 async function open(page: Page, path: string) {

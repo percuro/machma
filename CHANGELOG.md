@@ -3,3 +3,7 @@
 ## Unreleased
 
 - The skeleton: accounts, sessions, login through an OpenID Connect provider, households with roles and invitation links, members without an account (added by an admin, taken over with a personal link), the hour a household's day ends, Web Push, optional e-mail, the instance administration and the security log. Taken over from the sibling projects.
+- Lists and tasks: one-off (with a date or for some day) or repeating daily, weekly on chosen days, monthly on a day or a weekday ("the last Friday"), yearly; on a fixed date or counted from when it was done (see [docs/recurrence.md](docs/recurrence.md)). Missed dates run together into one overdue task.
+- Who does it: one person, in turns, or anyone. Ticked off for a child, it counts for the child; the turn passes on only when the person whose turn it was gets the credit.
+- Today shows what is overdue, due today and soon, for everyone or only for oneself. Ticking off works without a connection: the tick waits on the device and is sent once; if another device was quicker, it counts once and the person is told. Undo, skip, postpone, done on an earlier day.
+- The distribution: who did how much in the last 4 weeks or 3 months, in the order of the household, never ranked.

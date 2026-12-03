@@ -1,3 +1,5 @@
+import type { DueStatus, Rule } from './recurrence';
+
 export interface GroupBrief {
   id: number;
   name: string;
@@ -218,3 +220,76 @@ export interface OwnSecurityEventPage {
 // ---------- Kitchen: units, aisles, products, recipes, the shopping list ----------
 
 /** An exact amount as the server sends it: "200", "3/2", "1/3" */
+
+// --- Lists and tasks (backend/app/schemas/tasks.py) ---------------------------
+
+export type AssignMode = 'person' | 'rotation' | 'open';
+
+export interface TaskList {
+  id: number;
+  name: string;
+  position: number;
+  archived: boolean;
+  version: number;
+}
+
+export interface Task {
+  id: number;
+  list_id: number;
+  title: string;
+  note: string | null;
+  rule: Rule;
+  anchor_on: string;
+  /** The next regular date of the series; due_on differs after postponing */
+  series_due: string | null;
+  /** The date shown; null: some day */
+  due_on: string | null;
+  last_done_on: string | null;
+  closed: boolean;
+  assign_mode: AssignMode;
+  /** Who it is for now: the person, whose turn it is, or null (anyone) */
+  assignee_id: number | null;
+  rotation: number[];
+  rotation_pos: number;
+  status: DueStatus;
+  overdue_days: number;
+  /** Further dates of a fixed series that passed since the one that is due */
+  missed: number;
+  version: number;
+}
+
+export interface Completion {
+  id: number;
+  task_id: number | null;
+  list_id: number | null;
+  task_title: string;
+  kind: 'done' | 'skipped';
+  occurrence: string | null;
+  done_on: string;
+  done_at: string;
+  /** Whom it counts for (a child, when a parent ticks it off) */
+  done_by: number | null;
+  /** Who tapped */
+  recorded_by: number | null;
+}
+
+export interface TaskResult {
+  task: Task;
+  completion: Completion | null;
+}
+
+export interface Board {
+  today: string;
+  lists: TaskList[];
+  tasks: Task[];
+  /** The latest entries of the log, newest first */
+  recent: Completion[];
+}
+
+export interface Distribution {
+  start: string;
+  end: string;
+  /** Every member in the order of the household, never ranked */
+  shares: { user_id: number; done: number }[];
+  completions: Completion[];
+}

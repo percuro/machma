@@ -44,6 +44,10 @@ h2.inline { display: inline; margin: 0; font-size: var(--text-lg); }
   details.card > summary::before { transition: transform var(--dur-1) var(--ease); }
 }
 
+/* A notice with a heading and a list: one block, not a row */
+.notice.stack { display: block; }
+.notice.stack .list > li { border-color: currentColor; }
+
 /* ---------- A place without content yet ---------- */
 .card.soon { display: flex; align-items: flex-start; gap: var(--space-3); color: var(--muted); }
 .card.soon svg { width: 1.5rem; height: 1.5rem; color: var(--accent); }
@@ -139,6 +143,9 @@ h1, h2, h3 { font-weight: 650; }
 .list-link .title { flex: 1; min-width: 0; font-weight: 600; }
 .list-link:hover .title { text-decoration: underline; }
 .list-link > svg { width: 1.125rem; height: 1.125rem; color: var(--muted); }
+/* A choice in a sheet looks like a list entry */
+button.list-link { width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+button.list-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* ---------- The task sheet ---------- */
 .weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
@@ -150,6 +157,9 @@ h1, h2, h3 { font-weight: 650; }
 /* The order of a task in turns, moved with buttons, never only by dragging */
 .turns .row { gap: var(--space-2); }
 .turns .pos { flex: none; width: 1.5rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+/* Name, "their turn" and "next" wrap on a narrow phone instead of widening the sheet */
+.turns .who { flex-wrap: wrap; min-width: 0; }
+.turns .who .button { white-space: normal; text-align: start; }
 
 /* ---------- Who did what: bars in the order of the household, never ranked ---------- */
 .shares { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
@@ -160,6 +170,7 @@ h1, h2, h3 { font-weight: 650; }
 .share .n { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* ---------- Toast with an action: done · undo ---------- */
-.toast .toast-actions { display: inline-flex; gap: var(--space-1); margin-left: var(--space-2); pointer-events: auto; }
+/* Inside the toast's pill: no pill of its own */
+.toast .toast-actions { display: inline-flex; gap: var(--space-1); margin-left: var(--space-2); padding: 0; background: none; box-shadow: none; animation: none; pointer-events: auto; }
 .toast .toast-actions .button { min-height: var(--tap); background: none; color: inherit; border-color: currentColor; }
 .toast .toast-actions .button:focus-visible { outline-color: var(--bg); }

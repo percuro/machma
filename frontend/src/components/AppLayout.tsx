@@ -14,6 +14,7 @@ import { Loading } from './Status';
 import { OfflineBanner } from './OfflineBanner';
 import { OutboxSync } from './OutboxSync';
 import { clearCache } from '../lib/offline-cache';
+import { clearTicks } from '../lib/task-outbox';
 import { unsubscribeLocally } from '../lib/push';
 import { ChartIcon, CheckCircleIcon, ListIcon, UserIcon, UsersIcon } from './Icons';
 import { BrandMark } from './BrandMark';
@@ -32,6 +33,7 @@ export function AppLayout() {
     const onLogout = () => {
       setLastMe(null);
       clearCache();
+      clearTicks();
       // The server ended this device's subscription with the login
       void unsubscribeLocally();
       queryClient.removeQueries({ queryKey: ['group'] });

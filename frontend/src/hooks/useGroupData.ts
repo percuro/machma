@@ -12,6 +12,8 @@ export function useGroupId(): number {
 export const isValidGroupId = (gid: number) => Number.isInteger(gid) && gid > 0;
 
 export const groupKey = (gid: number) => ['group', gid] as const;
+/** The household itself (useGroup); groupKey also covers everything loaded for it. */
+export const groupDataKey = (gid: number) => [...groupKey(gid), ''] as const;
 
 export function useGroupQuery<T>(path: string, enabled = true) {
   const gid = useGroupId();

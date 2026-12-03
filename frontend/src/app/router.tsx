@@ -5,6 +5,7 @@ import { Loading, PageFailed } from '../components/Status';
 import { StartPage } from '../pages/StartPage';
 import { TodayPage } from '../pages/TodayPage';
 import { ListsPage } from '../pages/ListsPage';
+import { ListPage } from '../pages/ListPage';
 import { lazyPage } from './lazy';
 
 // The start, today and the lists are what people open most, so they are in the
@@ -17,6 +18,7 @@ const page = {
   profile: lazyPage(() => import('../pages/ProfilePage'), (m) => m.ProfilePage),
   admin: lazyPage(() => import('../pages/AdminPage'), (m) => m.AdminPage),
   household: lazyPage(() => import('../pages/GroupPage'), (m) => m.GroupPage),
+  task: lazyPage(() => import('../pages/TaskPage'), (m) => m.TaskPage),
   distribution: lazyPage(() => import('../pages/DistributionPage'), (m) => m.DistributionPage),
 };
 
@@ -47,6 +49,9 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to="today" replace /> },
               { path: 'today', element: <TodayPage /> },
               { path: 'lists', element: <ListsPage /> },
+              { path: 'lists/:listId', element: <ListPage /> },
+              { path: 'tasks/new', lazy: page.task },
+              { path: 'tasks/:taskId', lazy: page.task },
               { path: 'distribution', lazy: page.distribution },
               { path: 'household', lazy: page.household },
             ],
