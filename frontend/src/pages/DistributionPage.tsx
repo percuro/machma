@@ -28,13 +28,23 @@ export function DistributionPage() {
   const { board } = useBoard();
   const [days, setDays] = useState<number>(28);
   const [listId, setListId] = useState<number | null>(null);
+  // Whose entries the list below shows; the bars always show everyone
+  const [userId, setUserId] = useState<number | null>(null);
   const query = useQuery({
-    queryKey: [...groupKey(gid), '/distribution', days, listId],
-    queryFn: () => apiFetch<Distribution>(`/v1/groups/${gid}/distribution?days=${days}${listId ? `&list_id=${listId}` : ''}`),
+    queryKey: [...groupKey(gid), '/distribution', days, listId, userId],
+    queryFn: () => {
+      const params = new URLSearchParams({ days: String(days) });
+      if (listId) params.set('list_id', String(listId));
+      if (userId) params.set('user_id', String(userId));
+      return apiFetch<Distribution>(`/v1/groups/${gid}/distribution?${params}`);
+    },
+    // Switching the person keeps the bars in place while the entries load
+    placeholderData: (previous) => previous,
   });
   const state = queryState([query, group], !!query.data && !!group.data);
   const members = new Map(group.data?.members.map((m) => [m.user_id, m]) ?? []);
   const most = Math.max(1, ...(query.data?.shares.map((s) => s.done) ?? []));
+  const chosen = userId ? members.get(userId)?.display_name ?? '?' : null;
 
   return (
     <>
@@ -65,25 +75,46 @@ export function DistributionPage() {
                 const member = members.get(share.user_id);
                 const name = member?.display_name ?? '?';
                 return (
-                  <li key={share.user_id} className="share" aria-label={d.count(name, share.done)}>
-                    <span className="name" aria-hidden="true">
-                      <Avatar member={member} me={share.user_id === me.id} />
-                      {name}
-                    </span>
-                    <span className="bar" aria-hidden="true">
-                      <i style={{ '--share': `${Math.round((share.done / most) * 100)}%` } as CSSProperties} />
-                    </span>
-                    <span className="n" aria-hidden="true">{share.done}</span>
+                  <li key={share.user_id}>
+                    <button
+                      type="button"
+                      className="share"
+                      aria-pressed={userId === share.user_id}
+                      onClick={() => setUserId(userId === share.user_id ? null : share.user_id)}
+                    >
+                      <span className="name">
+                        <Avatar member={member} me={share.user_id === me.id} />
+                        {name}
+                      </span>
+                      <span className="bar" aria-hidden="true">
+                        <i style={{ '--share': `${Math.round((share.done / most) * 100)}%` } as CSSProperties} />
+                      </span>
+                      <span className="n">
+                        {share.done}
+                        <span className="sr-only"> {d.done}</span>
+                      </span>
+                    </button>
                   </li>
                 );
               })}
             </ul>
             <p className="hint mt-1">
-              {d.notACompetition} {d.forOthers}
+              {d.notACompetition} {d.forOthers} {d.tapToFilter}
             </p>
           </section>
-          <h2 className="label mt-1">{d.recent}</h2>
-          {query.data!.completions.length === 0 ? <p className="empty">{d.none}</p> : <CompletionRows completions={query.data!.completions} />}
+          <div className="row recent-head mt-1">
+            <h2 className="label">{chosen ? d.recentOf(chosen) : d.recent}</h2>
+            {chosen && (
+              <button type="button" className="button" onClick={() => setUserId(null)}>
+                {d.showAll}
+              </button>
+            )}
+          </div>
+          {query.data!.completions.length === 0 ? (
+            <p className="empty">{chosen ? d.noneFor(chosen) : d.none}</p>
+          ) : (
+            <CompletionRows completions={query.data!.completions} />
+          )}
         </>
       )}
     </>

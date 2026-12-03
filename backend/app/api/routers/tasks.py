@@ -1,8 +1,8 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 
-from app.api.dependencies.clock import get_group_today
+from app.api.dependencies.clock import Clock, get_clock, get_group_today
 from app.api.dependencies.group import require_member
 from app.schemas.tasks import (
     BoardRead,
@@ -21,7 +21,7 @@ from app.schemas.tasks import (
     TaskUpdate,
     VersionWrite,
 )
-from app.services import completion_service, task_service
+from app.services import completion_service, notification_service, task_service
 from app.services.access import GroupContext
 from app.services.idempotency import idempotency_key
 
@@ -31,6 +31,14 @@ router = APIRouter()
 def _replayed(response: Response) -> None:
     response.status_code = status.HTTP_200_OK
     response.headers["Idempotent-Replayed"] = "true"
+
+
+def _tell(
+    background: BackgroundTasks, ctx: GroupContext, clock: Clock, task: dict, given: list[tuple[int, str]]
+) -> None:
+    """Push to whom the task was just given; sent after the answer, so after the commit."""
+    items = notification_service.assigned_items(ctx.db, ctx.group, task, ctx.user, given, clock.now())
+    notification_service.deliver_later(background, ctx.db, items)
 
 
 @router.get("/{group_id}/board", response_model=BoardRead)
@@ -70,21 +78,31 @@ def delete_list(list_id: int, ctx: GroupContext = Depends(require_member)):
 def create_task(
     data: TaskCreate,
     response: Response,
+    background: BackgroundTasks,
     ctx: GroupContext = Depends(require_member),
     today: date = Depends(get_group_today),
     key: str | None = Depends(idempotency_key),
+    clock: Clock = Depends(get_clock),
 ):
-    task, replayed = task_service.create_task(ctx, data, today, key)
+    task, replayed, given = task_service.create_task(ctx, data, today, key)
     if replayed:
         _replayed(response)
+    _tell(background, ctx, clock, task, given)
     return task
 
 
 @router.patch("/{group_id}/tasks/{task_id}", response_model=TaskRead)
 def update_task(
-    task_id: int, data: TaskUpdate, ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)
+    task_id: int,
+    data: TaskUpdate,
+    background: BackgroundTasks,
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+    clock: Clock = Depends(get_clock),
 ):
-    return task_service.update_task(ctx, task_id, data, today)
+    task, given = task_service.update_task(ctx, task_id, data, today)
+    _tell(background, ctx, clock, task, given)
+    return task
 
 
 @router.delete("/{group_id}/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -152,6 +170,8 @@ def distribution(
     today: date = Depends(get_group_today),
     days: int = Query(default=28, ge=7, le=366),
     list_id: int | None = None,
+    user_id: int | None = None,
 ):
-    """Who did what: an overview in the order of the household, not a ranking."""
-    return completion_service.distribution(ctx, today, days, list_id)
+    """Who did what: an overview in the order of the household, not a ranking. ``user_id``
+    narrows the entries (not the shares) to what counted for one person."""
+    return completion_service.distribution(ctx, today, days, list_id, user_id)

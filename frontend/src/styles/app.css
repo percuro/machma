@@ -162,8 +162,11 @@ button.list-link:focus-visible { outline: 3px solid var(--focus); outline-offset
 .turns .who .button { white-space: normal; text-align: start; }
 
 /* ---------- Who did what: bars in the order of the household, never ranked ---------- */
-.shares { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.share { display: grid; grid-template-columns: minmax(5rem, 9rem) 1fr auto; align-items: center; gap: var(--space-3); }
+.shares { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+/* Each row is a button: a tap shows only that person's entries below */
+.share { display: grid; grid-template-columns: minmax(5rem, 9rem) 1fr auto; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--tap); margin: 0; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-m); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.share[aria-pressed="true"] { background: var(--accent-soft); color: var(--on-accent-soft); }
+.recent-head { justify-content: space-between; align-items: center; gap: var(--space-2); }
 .share .name { display: flex; align-items: center; gap: var(--space-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .share .bar { height: 0.75rem; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
 .share .bar i { display: block; width: var(--share, 0%); height: 100%; border-radius: inherit; background: var(--accent-fill); }

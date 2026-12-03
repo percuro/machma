@@ -3,9 +3,18 @@
 Reminders come from a loop in the app (see app/web.py) that calls ``run_due`` once a minute;
 ``sent_notifications`` remembers what went out, so a restart never repeats one.
 
-One digest a day, at the hour each person sets (in the household's time zone): what is due
-today or overdue for them. It goes out once per person, household and day, and only when
-there is something to say.
+The digest: once a day, at the hour each person sets on the clock of the household's time
+zone, what is due that day or overdue for them (and, if they want, what is open to anyone).
+The day is the calendar date of that hour; the household's day end plays no part. A run that
+missed the hour (a restart) catches up within WINDOW_HOURS. The digest is taken as it stands
+at its hour: the day is marked as done even when nothing was due, so a task added later that
+morning does not send a late one. Nothing due, no message.
+
+When someone gives a task to someone else (task_service.newly_given), that person hears about
+it at once, if they want to.
+
+Members without an account (placeholders) never receive anything, and their tasks are in
+nobody's digest.
 """
 
 import json
@@ -17,15 +26,17 @@ from fastapi import BackgroundTasks
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.config import get_push_settings
+from app.config import get_default_timezone_name, get_push_settings, get_zone
 from app.db.database import SessionLocal
 from app.models.group import Group, Membership
 from app.models.push import PushSubscription, SentNotification
+from app.models.task import Task, TaskList
 from app.models.user import User, UserSession
 from app.schemas.notifications import NotifySettings
 from app.services import push
 from app.services.mail_texts import pick_locale
 from app.services.push import Message, Target
+from app.services.task_service import GIVEN_PERSON, GIVEN_TURN
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +84,35 @@ def _names(names: list[str], locale: str) -> str:
     if len(shown) == 1:
         return shown[0]
     return f"{', '.join(shown[:-1])} {word} {shown[-1]}"
+
+
+def _digest_text(locale: str, overdue: list[str], today: list[str]) -> tuple[str, str]:
+    count = len(overdue) + len(today)
+    body = _names(overdue + today, locale)
+    if locale == "de":
+        title = f"Heute: {count} Aufgabe" if count == 1 else f"Heute: {count} Aufgaben"
+        return title, f"{body} · {len(overdue)} überfällig" if overdue else body
+    title = f"Today: {count} task" if count == 1 else f"Today: {count} tasks"
+    return title, f"{body} · {len(overdue)} overdue" if overdue else body
+
+
+def _given_text(locale: str, why: str, actor: str, task: str) -> tuple[str, str]:
+    if locale == "de":
+        if why == GIVEN_PERSON:
+            return "Neue Aufgabe für dich", f"{actor} hat dir „{task}“ gegeben."
+        if why == GIVEN_TURN:
+            return "Du bist dran", f"Bei „{task}“ bist du jetzt dran (von {actor})."
+        return "Neue Aufgabe für dich", f"{actor} hat dich in die Reihe für „{task}“ aufgenommen."
+    if why == GIVEN_PERSON:
+        return "A task for you", f"{actor} gave you “{task}”."
+    if why == GIVEN_TURN:
+        return "Your turn", f"It is your turn for “{task}” now (set by {actor})."
+    return "A task for you", f"{actor} added you to the turns for “{task}”."
+
+
+def _titled(title: str, group: Group, households: int) -> str:
+    """Someone in more than one household is told which one."""
+    return f"{title} · {group.name}" if households > 1 else title
 
 
 # --- Recipients ---------------------------------------------------------------
@@ -127,11 +167,37 @@ def push_test_items(db: Session, user: User, session_id: int, now: datetime) -> 
     return items
 
 
+def assigned_items(
+    db: Session, group: Group, task: dict, actor: User, given: list[tuple[int, str]], now: datetime
+) -> list[tuple[Target, Message]]:
+    """Messages to whom a task was just given (``task`` as task_service.task_read gives it)."""
+    if not given or get_push_settings() is None:
+        return []
+    why_of = dict(given)
+    members = _members(db, list(why_of))
+    recipients = [user for _membership, user in members.get(group.id, []) if settings_of(user).assigned]
+    if not recipients:
+        return []
+    subscriptions = _subscriptions(db, [user.id for user in recipients], now)
+    items: list[tuple[Target, Message]] = []
+    for user in recipients:
+        households = sum(1 for rows in members.values() for _m, member in rows if member.id == user.id)
+
+        def build(locale: str, user=user, households=households) -> Message:
+            title, body = _given_text(locale, why_of[user.id], actor.display_name, task["title"])
+            return Message(
+                _titled(title, group, households), body, f"/g/{group.id}/tasks/{task['id']}", f"assigned-{task['id']}"
+            )
+
+        items += _messages(subscriptions, user, build)
+    return items
+
+
 # --- Reminders ----------------------------------------------------------------
 
 
-def _claim(db: Session, user_id: int, kind: str, ref_id: int) -> bool:
-    """Mark a reminder as sent; False if it was sent before."""
+def _claim(db: Session, user_id: int, kind: str, ref_id: int, now: datetime) -> bool:
+    """Mark a reminder as sent (at ``now``, the clock of the run); False if it was sent before."""
     exists = db.scalar(
         select(SentNotification.id).where(
             SentNotification.user_id == user_id, SentNotification.kind == kind, SentNotification.ref_id == ref_id
@@ -139,7 +205,7 @@ def _claim(db: Session, user_id: int, kind: str, ref_id: int) -> bool:
     )
     if exists is not None:
         return False
-    db.add(SentNotification(user_id=user_id, kind=kind, ref_id=ref_id))
+    db.add(SentNotification(user_id=user_id, kind=kind, ref_id=ref_id, created_at=naive_utc(now)))
     return True
 
 
@@ -161,6 +227,7 @@ def _members(db: Session, user_ids: list[int]) -> dict[int, list[tuple[Membershi
             Membership.active.is_(True),
             User.is_active.is_(True),
             User.deleted_at.is_(None),
+            User.placeholder.is_(False),
         )
         .order_by(Membership.group_id, Membership.id)
     ).all()
@@ -170,7 +237,7 @@ def _members(db: Session, user_ids: list[int]) -> dict[int, list[tuple[Membershi
     return found
 
 
-def _group_reminders(
+def _group_digests(
     db: Session,
     group: Group,
     members: list[tuple[Membership, User]],
@@ -178,12 +245,59 @@ def _group_reminders(
     groups_of: dict[int, int],
     now: datetime,
 ) -> list[tuple[Target, Message]]:
-    """The digests that are due in one household (they come with the tasks)."""
-    return []
+    """The digests that are due in one household."""
+    local = now.replace(tzinfo=UTC).astimezone(get_zone(group.timezone or get_default_timezone_name()))
+    wanted: list[tuple[User, bool, date]] = []
+    for _membership, user in members:
+        settings = settings_of(user)
+        if settings.digest and subscriptions.get(user.id):
+            day = _window_day(local, settings.digest_hour)
+            if day is not None:
+                wanted.append((user, settings.digest_open, day))
+    if not wanted:
+        return []
+    active = set(
+        db.scalars(select(Membership.user_id).where(Membership.group_id == group.id, Membership.active.is_(True)))
+    )
+    tasks = db.execute(
+        select(Task.title, Task.due_on, Task.assignee_id)
+        .join(TaskList, TaskList.id == Task.list_id)
+        .where(
+            Task.group_id == group.id,
+            Task.closed_at.is_(None),
+            Task.due_on.is_not(None),
+            Task.due_on <= max(day for _user, _open, day in wanted),
+            TaskList.archived_at.is_(None),
+        )
+        .order_by(Task.due_on, Task.title, Task.id)
+    ).all()
+    items: list[tuple[Target, Message]] = []
+    for user, with_open, day in wanted:
+        # Marked first: the digest is what was due at its hour, also when that was nothing
+        if not _claim(db, user.id, f"digest:{day.isoformat()}", group.id, now):
+            continue
+        mine = [
+            (title, due_on)
+            for title, due_on, assignee_id in tasks
+            if due_on <= day and (assignee_id == user.id if assignee_id in active else with_open)
+        ]
+        if not mine:
+            continue
+        overdue = [title for title, due_on in mine if due_on < day]
+        today = [title for title, due_on in mine if due_on == day]
+
+        def build(locale: str, user=user, overdue=overdue, today=today) -> Message:
+            title, body = _digest_text(locale, overdue, today)
+            return Message(
+                _titled(title, group, groups_of.get(user.id, 0)), body, f"/g/{group.id}/today", f"digest-{group.id}"
+            )
+
+        items += _messages(subscriptions, user, build)
+    return items
 
 
 def run_due(db: Session, now: datetime) -> list[tuple[Target, Message]]:
-    """Reminders that are due now; claims them (commits) and returns what to send. Also forgets
+    """Digests that are due now; claims them (commits) and returns what to send. Also forgets
     what was sent long ago."""
     if get_push_settings() is None:
         return []
@@ -207,7 +321,7 @@ def run_due(db: Session, now: datetime) -> list[tuple[Target, Message]]:
         for group_id, rows in members.items():
             group = db.get(Group, group_id)
             if group is not None:
-                items += _group_reminders(db, group, rows, subscriptions, groups_of, now)
+                items += _group_digests(db, group, rows, subscriptions, groups_of, now)
     db.execute(delete(SentNotification).where(SentNotification.created_at < now - KEEP_SENT))
     db.commit()
     return items

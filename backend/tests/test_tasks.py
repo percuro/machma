@@ -363,6 +363,12 @@ class DistributionTests(TaskTestCase):
         garden = self.alex.get(f"{self.base}/distribution", params={"list_id": other["id"], "days": 7}).json()
         self.assertEqual([s["done"] for s in garden["shares"]], [0, 1, 0])
         self.assertEqual([c["task_title"] for c in garden["completions"]], ["Laub rechen"])
+        # One person's entries; the bars still show everyone
+        emma = self.alex.get(f"{self.base}/distribution", params={"user_id": self.emma_id}).json()
+        self.assertEqual(emma["shares"], result["shares"])
+        self.assertEqual([(c["task_title"], c["done_by"]) for c in emma["completions"]], [("Bad putzen", self.emma_id)])
+        stranger = self.alex.get(f"{self.base}/distribution", params={"user_id": 9999}).json()
+        self.assertEqual(stranger["completions"], [])
 
     def test_export_holds_the_tasks_and_the_log(self):
         task = self.create(rule={"freq": "week"}, assign_mode="rotation", rotation=[self.sam_id, self.emma_id])

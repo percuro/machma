@@ -65,9 +65,9 @@ Notifications work without configuration. On first use the instance creates a ke
 
 - **What:** switched on and off per person in the profile:
   - **once a day** (7:00 unless set otherwise, in the household's time zone): what is due today or overdue for the person, and on request what is open to anyone;
-  - **when someone gives you a task**.
+  - **when someone gives you a task**: makes it yours, adds you to those who take turns, or makes it your turn by hand. The turn passing on after someone ticks the task off is no message; the daily reminder shows it.
 
-  The daily reminder only goes out when something is due, once per person, household and day. Someone in several households gets one per household, with its name. A reminder that falls into a restart still goes out within three hours of its hour, not later. Members without an account never get one. Besides these, the profile can send a test message.
+  The daily reminder only goes out when something is due, once per person, household and day. It shows what was due at its hour: a task added later that day comes with the next one. Someone in several households gets one per household, with its name. A reminder that falls into a restart still goes out within three hours of its hour, not later. Members without an account never get one. Besides these, the profile can send a test message.
 - **Where:** per device and login, switched on in the profile. Logging out ends it on that device. On iPhone and iPad (iOS 16.4 or later) only the app added to the home screen can receive notifications.
 - **How:** messages are encrypted for the device and only go to the push services of the browsers (`fcm.googleapis.com`, `push.services.mozilla.com`, `push.apple.com`, `notify.windows.com`), never to an address a client hands in. The server needs outgoing HTTPS to them.
 - **When:** reminders are checked once a minute inside the app; there is no separate worker or cron job.

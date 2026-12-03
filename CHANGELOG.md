@@ -6,4 +6,5 @@
 - Lists and tasks: one-off (with a date or for some day) or repeating daily, weekly on chosen days, monthly on a day or a weekday ("the last Friday"), yearly; on a fixed date or counted from when it was done (see [docs/recurrence.md](docs/recurrence.md)). Missed dates run together into one overdue task.
 - Who does it: one person, in turns, or anyone. Ticked off for a child, it counts for the child; the turn passes on only when the person whose turn it was gets the credit.
 - Today shows what is overdue, due today and soon, for everyone or only for oneself. Ticking off works without a connection: the tick waits on the device and is sent once; if another device was quicker, it counts once and the person is told. Undo, skip, postpone, done on an earlier day.
-- The distribution: who did how much in the last 4 weeks or 3 months, in the order of the household, never ranked.
+- The distribution: who did how much in the last 4 weeks or 3 months, in the order of the household, never ranked. A tap on a person shows only their entries.
+- Reminders by Web Push: once a day at the hour each person chooses, what is due or overdue for them (and, if they like, what is open to anyone); and at once when someone gives them a task. Nothing due, no message; members without an account get none.

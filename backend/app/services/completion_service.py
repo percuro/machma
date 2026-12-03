@@ -237,9 +237,9 @@ def history(ctx: GroupContext, task_id: int) -> list[dict]:
     return [completion_read(row) for row in rows]
 
 
-def distribution(ctx: GroupContext, today: date, days: int, list_id: int | None) -> dict:
+def distribution(ctx: GroupContext, today: date, days: int, list_id: int | None, user_id: int | None = None) -> dict:
     """Who did what in the last ``days`` days: a count per member in the order of the
-    household (never ranked), and the entries themselves."""
+    household (never ranked), and the entries themselves (only those of ``user_id``, if given)."""
     start = today - timedelta(days=days - 1)
     scope = [Completion.group_id == ctx.group.id, Completion.done_on >= start, Completion.done_on <= today]
     if list_id is not None:
@@ -261,6 +261,8 @@ def distribution(ctx: GroupContext, today: date, days: int, list_id: int | None)
         for user_id, active in members
         if active or counts.get(user_id)
     ]
+    if user_id is not None:
+        scope.append(Completion.done_by == user_id)
     rows = ctx.db.scalars(
         select(Completion).where(*scope).order_by(Completion.done_at.desc(), Completion.id.desc()).limit(HISTORY)
     )

@@ -15,6 +15,10 @@ Who a task is for:
 
 ``tasks.assignee_id`` keeps who it is for now, so queries (the reminder, "mine") need no turn
 logic; it is set again after every change.
+
+Creating or changing a task reports whom it was just given to (``newly_given``), for the push
+"someone gave you a task". Only a change someone makes counts: the turn passing on after a
+tick is no news, the morning digest shows it.
 """
 
 from dataclasses import dataclass
@@ -113,6 +117,41 @@ def effective_assignee(task: Task, active: set[int]) -> int | None:
         return task.assignee_id if task.assignee_id in active else None
     turn = current_turn(task, active)
     return turn.user_id if turn else None
+
+
+@dataclass(frozen=True)
+class Assignment:
+    """Who a task is for, to compare before and after a change."""
+
+    mode: str | None = None
+    assignee_id: int | None = None
+    rotation: tuple[int, ...] = ()
+
+
+def assignment_of(task: Task, active: set[int]) -> Assignment:
+    return Assignment(task.assign_mode, effective_assignee(task, active), tuple(row.user_id for row in task.rotation))
+
+
+# Why someone hears about a task: it is theirs now, they take turns now, or it is their turn now
+GIVEN_PERSON = "person"
+GIVEN_ROTATION = "rotation"
+GIVEN_TURN = "turn"
+
+
+def newly_given(before: Assignment, after: Assignment, actor_id: int) -> list[tuple[int, str]]:
+    """Whom a change gave the task to, and how; never the person who made the change."""
+    given: list[tuple[int, str]] = []
+    if after.mode == ASSIGN_PERSON:
+        if after.assignee_id is not None and after.assignee_id != before.assignee_id:
+            given.append((after.assignee_id, GIVEN_PERSON))
+    elif after.mode == ASSIGN_ROTATION:
+        joined = [user_id for user_id in after.rotation if user_id not in before.rotation]
+        for user_id in joined:
+            given.append((user_id, GIVEN_TURN if user_id == after.assignee_id else GIVEN_ROTATION))
+        turn = after.assignee_id
+        if turn is not None and turn not in joined and turn != before.assignee_id:
+            given.append((turn, GIVEN_TURN))
+    return [(user_id, why) for user_id, why in given if user_id != actor_id]
 
 
 def task_read(task: Task, today: date, active: set[int]) -> dict:
@@ -368,11 +407,14 @@ def _start(task: Task, rule: Rule, anchor: date, due_on: date | None) -> None:
     task.closed_at = None
 
 
-def create_task(ctx: GroupContext, data: TaskCreate, today: date, key: str | None = None) -> tuple[dict, bool]:
-    """A new task; returns it and whether an earlier request with ``key`` had created it already."""
+def create_task(
+    ctx: GroupContext, data: TaskCreate, today: date, key: str | None = None
+) -> tuple[dict, bool, list[tuple[int, str]]]:
+    """A new task; returns it, whether an earlier request with ``key`` had created it already,
+    and whom it was given to (nobody, for a repeated request)."""
     active = ctx.member_ids(active_only=True)
     if (earlier := idempotency.previous(ctx, key, "task")) is not None:
-        return task_read(idempotency.load(ctx, earlier, get_task), today, active), True
+        return task_read(idempotency.load(ctx, earlier, get_task), today, active), True, []
     task_list = get_list(ctx, data.list_id)
     rule = check_rule(data.rule)
     task = Task(
@@ -387,15 +429,19 @@ def create_task(ctx: GroupContext, data: TaskCreate, today: date, key: str | Non
     _assign(ctx, task, active, data.assign_mode, data.assignee_id, data.rotation, data.next_user_id)
     ctx.db.flush()
     audit_service.record(ctx, "task", task.id, "create", {"title": task.title})
+    given = newly_given(Assignment(), assignment_of(task, active), ctx.user.id)
     task_id = idempotency.commit(ctx, key, "task", task.id)
-    return task_read(get_task(ctx, task_id), today, active), task_id != task.id
+    replayed = task_id != task.id
+    return task_read(get_task(ctx, task_id), today, active), replayed, [] if replayed else given
 
 
-def update_task(ctx: GroupContext, task_id: int, data: TaskUpdate, today: date) -> dict:
+def update_task(ctx: GroupContext, task_id: int, data: TaskUpdate, today: date) -> tuple[dict, list[tuple[int, str]]]:
+    """The changed task, and whom the change gave it to."""
     task = get_task(ctx, task_id)
     if data.version != task.version:
         raise changed_elsewhere(task.version)
     active = ctx.member_ids(active_only=True)
+    before = assignment_of(task, active)
     changes: dict = {}
     if data.list_id is not None and data.list_id != task.list_id:
         task.list_id = get_list(ctx, data.list_id).id
@@ -422,10 +468,11 @@ def update_task(ctx: GroupContext, task_id: int, data: TaskUpdate, today: date) 
             ctx, task, active, data.assign_mode or task.assign_mode, data.assignee_id, data.rotation, data.next_user_id
         )
         changes["assign_mode"] = task.assign_mode
+    given = newly_given(before, assignment_of(task, active), ctx.user.id)
     task.version += 1
     audit_service.record(ctx, "task", task.id, "update", changes or None)
     ctx.db.commit()
-    return task_read(get_task(ctx, task.id), today, active)
+    return task_read(get_task(ctx, task.id), today, active), given
 
 
 def delete_task(ctx: GroupContext, task_id: int) -> None:
