@@ -10,6 +10,7 @@ from app.errors import AppError
 from app.models.audit import AuditEntry
 from app.models.group import ROLE_ADMIN, Group, Invite, Membership
 from app.models.idempotency import IdempotencyKey
+from app.models.task import Completion, Task, TaskList, TaskRotation
 from app.models.user import User
 from app.schemas.group import GroupUpdate
 from app.services.access import GroupContext
@@ -161,6 +162,11 @@ def update_member(
     if display_name is not None:
         changes["display_name"] = display_name.strip()
     record(ctx, "member", user_id, "update", changes)
+    if active is not None:
+        # Whose turn it is skips members who left
+        from app.services.task_service import refresh_assignees
+
+        refresh_assignees(ctx)
     ctx.db.commit()
 
 
@@ -213,6 +219,10 @@ def delete_group_data(db: Session, group_id: int) -> None:
     (tests/test_isolation.py checks the list against the models).
     """
     member_ids = list(db.scalars(select(Membership.user_id).where(Membership.group_id == group_id)))
+    db.execute(delete(Completion).where(Completion.group_id == group_id))
+    db.execute(delete(TaskRotation).where(TaskRotation.group_id == group_id))
+    db.execute(delete(Task).where(Task.group_id == group_id))
+    db.execute(delete(TaskList).where(TaskList.group_id == group_id))
     db.execute(delete(AuditEntry).where(AuditEntry.group_id == group_id))
     db.execute(delete(IdempotencyKey).where(IdempotencyKey.group_id == group_id))
     db.execute(delete(Invite).where(Invite.group_id == group_id))

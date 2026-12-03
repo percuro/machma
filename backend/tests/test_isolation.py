@@ -26,6 +26,16 @@ ROUTES = {
     ("POST", "/v1/groups/{group_id}/members/{user_id}/invite"): (404, None),
     ("POST", "/v1/groups/{group_id}/invites"): (404, None),
     ("GET", "/v1/groups/{group_id}/audit"): (404, None),
+    ("PATCH", "/v1/groups/{group_id}/lists/{list_id}"): (404, {"version": 1, "name": "taken over"}),
+    ("DELETE", "/v1/groups/{group_id}/lists/{list_id}"): (404, None),
+    ("PATCH", "/v1/groups/{group_id}/tasks/{task_id}"): (404, {"version": 2, "title": "taken over"}),
+    ("DELETE", "/v1/groups/{group_id}/tasks/{task_id}"): (404, None),
+    ("POST", "/v1/groups/{group_id}/tasks/{task_id}/done"): (404, {"version": 2}),
+    ("POST", "/v1/groups/{group_id}/tasks/{task_id}/skip"): (404, {"version": 2}),
+    ("POST", "/v1/groups/{group_id}/tasks/{task_id}/postpone"): (404, {"version": 2, "due_on": "2030-01-01"}),
+    ("POST", "/v1/groups/{group_id}/tasks/{task_id}/reopen"): (404, {"version": 2}),
+    ("GET", "/v1/groups/{group_id}/tasks/{task_id}/history"): (404, None),
+    ("POST", "/v1/groups/{group_id}/completions/{completion_id}/undo"): (404, None),
     ("DELETE", "/v1/account/sessions/{session_id}"): (404, None),
     # Admin routes act on other accounts by design: a normal account gets 403
     ("PATCH", "/v1/admin/users/{user_id}"): (403, {"is_active": False}),
@@ -49,6 +59,11 @@ OBJECT_ROUTES = {
 GROUP_ROUTES = [
     ("POST", "/members", {"display_name": "x"}),
     ("GET", "/export.json", None),
+    ("GET", "/board", None),
+    ("GET", "/distribution", None),
+    ("POST", "/lists", {"name": "x"}),
+    ("PUT", "/lists/order", {"list_ids": []}),
+    ("POST", "/tasks", {"list_id": 1, "title": "x"}),
 ]
 
 
@@ -83,8 +98,25 @@ class IsolationTest(unittest.TestCase):
         group = self.bert.post(f"{self.base}/members", json={"display_name": "Emma"}).json()
         placeholder_id = next(m["user_id"] for m in group["members"] if m["placeholder"])
         self.bert.post(f"{self.base}/members/{placeholder_id}/invite")
+        # A list with a task in turns, ticked off once
+        list_id = self.bert.post(f"{self.base}/lists", json={"name": "Wohnung"}).json()["id"]
+        task = self.bert.post(
+            f"{self.base}/tasks",
+            json={
+                "list_id": list_id,
+                "title": "Bad putzen",
+                "rule": {"freq": "week"},
+                "assign_mode": "rotation",
+                "rotation": [bert_id, carl_id, placeholder_id],
+            },
+        ).json()
+        done = self.bert.post(f"{self.base}/tasks/{task['id']}/done", json={"version": task["version"]})
+        self.assertEqual(done.status_code, 200, done.text)
         self.bert_ids = {
             "group_id": gid,
+            "list_id": list_id,
+            "task_id": task["id"],
+            "completion_id": done.json()["completion"]["id"],
             "user_id": carl_id,
             "session_id": self.bert.get("/v1/account/sessions").json()[0]["id"],
             "invitation_id": self.anna.post("/v1/admin/invitations", json={}).json()["id"],
@@ -97,7 +129,7 @@ class IsolationTest(unittest.TestCase):
         self.env.close()
 
     def snapshot(self) -> dict:
-        paths = ("", "/audit", "/export.json")
+        paths = ("", "/audit", "/export.json", "/board", "/distribution")
         state = {path: self.bert.get(f"{self.base}{path}").json() for path in paths}
         state["/export.json"].pop("exported_at")
         return state

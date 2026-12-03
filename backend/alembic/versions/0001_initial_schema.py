@@ -1,8 +1,8 @@
-"""Initial schema: accounts, households with members without an account, logs
+"""Initial schema: accounts, households with members without an account, lists, tasks and their log
 
 Revision ID: 0001
 Revises: 
-Create Date: 2026-12-03 08:06:44.018805
+Create Date: 2026-12-03 23:11:54.910835
 
 """
 from typing import Sequence, Union
@@ -200,6 +200,21 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('user_id', 'kind', 'ref_id', name='uq_sent_notification')
     )
+    op.create_table('task_lists',
+    sa.Column('id', sa.Integer(), nullable=False),
+    sa.Column('group_id', sa.Integer(), nullable=False),
+    sa.Column('name', sa.String(length=60), nullable=False),
+    sa.Column('position', sa.Integer(), nullable=False),
+    sa.Column('archived_at', sa.DateTime(), nullable=True),
+    sa.Column('version', sa.Integer(), nullable=False),
+    sa.Column('created_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
+    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('group_id', 'name', name='uq_task_list_name')
+    )
+    with op.batch_alter_table('task_lists', schema=None) as batch_op:
+        batch_op.create_index(batch_op.f('ix_task_lists_group_id'), ['group_id'], unique=False)
+
     op.create_table('user_sessions',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('user_id', sa.Integer(), nullable=False),
@@ -261,12 +276,122 @@ def upgrade() -> None:
         batch_op.create_index(batch_op.f('ix_push_subscriptions_session_id'), ['session_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_push_subscriptions_user_id'), ['user_id'], unique=False)
 
+    op.create_table('tasks',
+    sa.Column('id', sa.Integer(), nullable=False),
+    sa.Column('group_id', sa.Integer(), nullable=False),
+    sa.Column('list_id', sa.Integer(), nullable=False),
+    sa.Column('title', sa.String(length=120), nullable=False),
+    sa.Column('note', sa.String(length=1000), nullable=True),
+    sa.Column('freq', sa.String(length=8), nullable=False),
+    sa.Column('interval', sa.Integer(), nullable=False),
+    sa.Column('weekdays', sa.Integer(), nullable=False),
+    sa.Column('month_day', sa.Integer(), nullable=True),
+    sa.Column('nth', sa.Integer(), nullable=True),
+    sa.Column('nth_weekday', sa.Integer(), nullable=True),
+    sa.Column('month', sa.Integer(), nullable=True),
+    sa.Column('base', sa.String(length=8), nullable=False),
+    sa.Column('anchor_on', sa.Date(), nullable=False),
+    sa.Column('series_due', sa.Date(), nullable=True),
+    sa.Column('due_on', sa.Date(), nullable=True),
+    sa.Column('last_done_on', sa.Date(), nullable=True),
+    sa.Column('closed_at', sa.DateTime(), nullable=True),
+    sa.Column('assign_mode', sa.String(length=8), nullable=False),
+    sa.Column('assignee_id', sa.Integer(), nullable=True),
+    sa.Column('rotation_pos', sa.Integer(), nullable=False),
+    sa.Column('created_by', sa.Integer(), nullable=True),
+    sa.Column('created_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
+    sa.Column('version', sa.Integer(), nullable=False),
+    sa.CheckConstraint("assign_mode IN ('person', 'rotation', 'open')", name='ck_task_assign_mode'),
+    sa.CheckConstraint("base IN ('fixed', 'floating')", name='ck_task_base'),
+    sa.CheckConstraint("freq = 'once' OR series_due IS NOT NULL", name='ck_task_series_due'),
+    sa.CheckConstraint("freq IN ('once', 'day', 'week', 'month', 'year')", name='ck_task_freq'),
+    sa.CheckConstraint('interval BETWEEN 1 AND 365', name='ck_task_interval'),
+    sa.CheckConstraint('weekdays BETWEEN 0 AND 127', name='ck_task_weekdays'),
+    sa.ForeignKeyConstraint(['assignee_id'], ['users.id'], ondelete='SET NULL'),
+    sa.ForeignKeyConstraint(['created_by'], ['users.id'], ondelete='SET NULL'),
+    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['list_id'], ['task_lists.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id')
+    )
+    with op.batch_alter_table('tasks', schema=None) as batch_op:
+        batch_op.create_index(batch_op.f('ix_tasks_due_on'), ['due_on'], unique=False)
+        batch_op.create_index(batch_op.f('ix_tasks_group_id'), ['group_id'], unique=False)
+        batch_op.create_index(batch_op.f('ix_tasks_list_id'), ['list_id'], unique=False)
+        batch_op.create_index(batch_op.f('ix_tasks_series_due'), ['series_due'], unique=False)
+
+    op.create_table('completions',
+    sa.Column('id', sa.Integer(), nullable=False),
+    sa.Column('group_id', sa.Integer(), nullable=False),
+    sa.Column('task_id', sa.Integer(), nullable=True),
+    sa.Column('list_id', sa.Integer(), nullable=True),
+    sa.Column('task_title', sa.String(length=120), nullable=False),
+    sa.Column('kind', sa.String(length=8), nullable=False),
+    sa.Column('occurrence', sa.Date(), nullable=True),
+    sa.Column('done_on', sa.Date(), nullable=False),
+    sa.Column('done_at', sa.DateTime(), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
+    sa.Column('done_by', sa.Integer(), nullable=True),
+    sa.Column('recorded_by', sa.Integer(), nullable=True),
+    sa.Column('prev_series_due', sa.Date(), nullable=True),
+    sa.Column('prev_due_on', sa.Date(), nullable=True),
+    sa.Column('prev_last_done_on', sa.Date(), nullable=True),
+    sa.Column('prev_rotation_pos', sa.Integer(), nullable=False),
+    sa.Column('prev_closed_at', sa.DateTime(), nullable=True),
+    sa.Column('version_after', sa.Integer(), nullable=False),
+    sa.CheckConstraint("kind IN ('done', 'skipped')", name='ck_completion_kind'),
+    sa.ForeignKeyConstraint(['done_by'], ['users.id'], ondelete='SET NULL'),
+    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['list_id'], ['task_lists.id'], ondelete='SET NULL'),
+    sa.ForeignKeyConstraint(['recorded_by'], ['users.id'], ondelete='SET NULL'),
+    sa.ForeignKeyConstraint(['task_id'], ['tasks.id'], ondelete='SET NULL'),
+    sa.PrimaryKeyConstraint('id')
+    )
+    with op.batch_alter_table('completions', schema=None) as batch_op:
+        batch_op.create_index(batch_op.f('ix_completions_done_by'), ['done_by'], unique=False)
+        batch_op.create_index(batch_op.f('ix_completions_done_on'), ['done_on'], unique=False)
+        batch_op.create_index(batch_op.f('ix_completions_group_id'), ['group_id'], unique=False)
+        batch_op.create_index(batch_op.f('ix_completions_task_id'), ['task_id'], unique=False)
+
+    op.create_table('task_rotation',
+    sa.Column('id', sa.Integer(), nullable=False),
+    sa.Column('group_id', sa.Integer(), nullable=False),
+    sa.Column('task_id', sa.Integer(), nullable=False),
+    sa.Column('position', sa.Integer(), nullable=False),
+    sa.Column('user_id', sa.Integer(), nullable=False),
+    sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['task_id'], ['tasks.id'], ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('task_id', 'user_id', name='uq_task_rotation_user')
+    )
+    with op.batch_alter_table('task_rotation', schema=None) as batch_op:
+        batch_op.create_index(batch_op.f('ix_task_rotation_group_id'), ['group_id'], unique=False)
+        batch_op.create_index(batch_op.f('ix_task_rotation_task_id'), ['task_id'], unique=False)
+
     # ### end Alembic commands ###
 
 
 def downgrade() -> None:
     """Downgrade schema."""
     # ### commands auto generated by Alembic - please adjust! ###
+    with op.batch_alter_table('task_rotation', schema=None) as batch_op:
+        batch_op.drop_index(batch_op.f('ix_task_rotation_task_id'))
+        batch_op.drop_index(batch_op.f('ix_task_rotation_group_id'))
+
+    op.drop_table('task_rotation')
+    with op.batch_alter_table('completions', schema=None) as batch_op:
+        batch_op.drop_index(batch_op.f('ix_completions_task_id'))
+        batch_op.drop_index(batch_op.f('ix_completions_group_id'))
+        batch_op.drop_index(batch_op.f('ix_completions_done_on'))
+        batch_op.drop_index(batch_op.f('ix_completions_done_by'))
+
+    op.drop_table('completions')
+    with op.batch_alter_table('tasks', schema=None) as batch_op:
+        batch_op.drop_index(batch_op.f('ix_tasks_series_due'))
+        batch_op.drop_index(batch_op.f('ix_tasks_list_id'))
+        batch_op.drop_index(batch_op.f('ix_tasks_group_id'))
+        batch_op.drop_index(batch_op.f('ix_tasks_due_on'))
+
+    op.drop_table('tasks')
     with op.batch_alter_table('push_subscriptions', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_push_subscriptions_user_id'))
         batch_op.drop_index(batch_op.f('ix_push_subscriptions_session_id'))
@@ -283,6 +408,10 @@ def downgrade() -> None:
         batch_op.drop_index(batch_op.f('ix_user_sessions_expires_at'))
 
     op.drop_table('user_sessions')
+    with op.batch_alter_table('task_lists', schema=None) as batch_op:
+        batch_op.drop_index(batch_op.f('ix_task_lists_group_id'))
+
+    op.drop_table('task_lists')
     op.drop_table('sent_notifications')
     with op.batch_alter_table('security_events', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_security_events_target_user_id'))

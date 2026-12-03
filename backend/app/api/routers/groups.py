@@ -35,7 +35,7 @@ def create_group(
     data: GroupCreate, user=Depends(require_user), db: Session = Depends(get_db), clock: Clock = Depends(get_clock)
 ):
     group = group_service.create_group(db, user, data.name)
-    return group_service.group_read(load_group_context(db, user, group.id), clock.today(group.timezone))
+    return group_service.group_read(load_group_context(db, user, group.id), clock.group_today(group))
 
 
 @router.get("/{group_id}", response_model=GroupRead)
@@ -46,7 +46,7 @@ def read_group(ctx: GroupContext = Depends(require_member), today: date = Depend
 @router.patch("/{group_id}", response_model=GroupRead)
 def update_group(data: GroupUpdate, ctx: GroupContext = Depends(require_member), clock: Clock = Depends(get_clock)):
     group_service.update_group(ctx, data)
-    return group_service.group_read(ctx, clock.today(ctx.group.timezone))
+    return group_service.group_read(ctx, clock.group_today(ctx.group))
 
 
 @router.patch("/{group_id}/members/{user_id}", response_model=GroupRead)

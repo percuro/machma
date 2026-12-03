@@ -1,0 +1,157 @@
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query, Response, status
+
+from app.api.dependencies.clock import get_group_today
+from app.api.dependencies.group import require_member
+from app.schemas.tasks import (
+    BoardRead,
+    CompletionRead,
+    DistributionRead,
+    DoneWrite,
+    ListCreate,
+    ListOrder,
+    ListRead,
+    ListUpdate,
+    PostponeWrite,
+    SkipWrite,
+    TaskActionRead,
+    TaskCreate,
+    TaskRead,
+    TaskUpdate,
+    VersionWrite,
+)
+from app.services import completion_service, task_service
+from app.services.access import GroupContext
+from app.services.idempotency import idempotency_key
+
+router = APIRouter()
+
+
+def _replayed(response: Response) -> None:
+    response.status_code = status.HTTP_200_OK
+    response.headers["Idempotent-Replayed"] = "true"
+
+
+@router.get("/{group_id}/board", response_model=BoardRead)
+def read_board(ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)):
+    """Everything the app shows on Today and in the lists, in one answer it can keep offline."""
+    return task_service.board(ctx, today)
+
+
+# --- Lists --------------------------------------------------------------------
+
+
+@router.post("/{group_id}/lists", response_model=ListRead, status_code=status.HTTP_201_CREATED)
+def create_list(data: ListCreate, ctx: GroupContext = Depends(require_member)):
+    return task_service.create_list(ctx, data)
+
+
+@router.put("/{group_id}/lists/order", response_model=list[ListRead])
+def order_lists(data: ListOrder, ctx: GroupContext = Depends(require_member)):
+    return task_service.order_lists(ctx, data.list_ids)
+
+
+@router.patch("/{group_id}/lists/{list_id}", response_model=ListRead)
+def update_list(list_id: int, data: ListUpdate, ctx: GroupContext = Depends(require_member)):
+    return task_service.update_list(ctx, list_id, data)
+
+
+@router.delete("/{group_id}/lists/{list_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_list(list_id: int, ctx: GroupContext = Depends(require_member)):
+    """Deletes the list with its tasks; who did what stays in the log."""
+    task_service.delete_list(ctx, list_id)
+
+
+# --- Tasks --------------------------------------------------------------------
+
+
+@router.post("/{group_id}/tasks", response_model=TaskRead, status_code=status.HTTP_201_CREATED)
+def create_task(
+    data: TaskCreate,
+    response: Response,
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+    key: str | None = Depends(idempotency_key),
+):
+    task, replayed = task_service.create_task(ctx, data, today, key)
+    if replayed:
+        _replayed(response)
+    return task
+
+
+@router.patch("/{group_id}/tasks/{task_id}", response_model=TaskRead)
+def update_task(
+    task_id: int, data: TaskUpdate, ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)
+):
+    return task_service.update_task(ctx, task_id, data, today)
+
+
+@router.delete("/{group_id}/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_task(task_id: int, ctx: GroupContext = Depends(require_member)):
+    task_service.delete_task(ctx, task_id)
+
+
+@router.post("/{group_id}/tasks/{task_id}/done", response_model=TaskActionRead)
+def done(
+    task_id: int,
+    data: DoneWrite,
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+    key: str | None = Depends(idempotency_key),
+):
+    """Ticks the task off for the person it counts for (default: whom it is for, or whoever taps)."""
+    return completion_service.done(ctx, task_id, data, today, key)
+
+
+@router.post("/{group_id}/tasks/{task_id}/skip", response_model=TaskActionRead)
+def skip(
+    task_id: int,
+    data: SkipWrite,
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+    key: str | None = Depends(idempotency_key),
+):
+    return completion_service.skip(ctx, task_id, data, today, key)
+
+
+@router.post("/{group_id}/tasks/{task_id}/postpone", response_model=TaskActionRead)
+def postpone(
+    task_id: int,
+    data: PostponeWrite,
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+):
+    return completion_service.postpone(ctx, task_id, data, today)
+
+
+@router.post("/{group_id}/tasks/{task_id}/reopen", response_model=TaskActionRead)
+def reopen(
+    task_id: int,
+    data: VersionWrite,
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+):
+    return completion_service.reopen(ctx, task_id, data.version, today)
+
+
+@router.get("/{group_id}/tasks/{task_id}/history", response_model=list[CompletionRead])
+def history(task_id: int, ctx: GroupContext = Depends(require_member)):
+    return completion_service.history(ctx, task_id)
+
+
+@router.post("/{group_id}/completions/{completion_id}/undo", response_model=TaskActionRead)
+def undo(completion_id: int, ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)):
+    """Undoes the latest entry of a task, as long as nothing changed the task since."""
+    return completion_service.undo(ctx, completion_id, today)
+
+
+@router.get("/{group_id}/distribution", response_model=DistributionRead)
+def distribution(
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+    days: int = Query(default=28, ge=7, le=366),
+    list_id: int | None = None,
+):
+    """Who did what: an overview in the order of the household, not a ranking."""
+    return completion_service.distribution(ctx, today, days, list_id)

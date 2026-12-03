@@ -12,6 +12,7 @@ from app.api.routers.meta import router as meta_router
 from app.api.routers.notifications import router as notifications_router
 from app.api.routers.oidc import router as oidc_router
 from app.api.routers.setup import router as setup_router
+from app.api.routers.tasks import router as tasks_router
 from app.config import APP_NAME, api_docs_enabled
 from app.middleware.body_limit import limit_body
 from app.middleware.csrf import enforce_csrf
@@ -41,3 +42,4 @@ app.include_router(account_router, prefix="/v1/account", tags=["account"], depen
 app.include_router(notifications_router, prefix="/v1/account", tags=["notifications"], dependencies=protected)
 app.include_router(admin_router, prefix="/v1/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 app.include_router(groups_router, prefix="/v1/groups", tags=["groups"], dependencies=protected)
+app.include_router(tasks_router, prefix="/v1/groups", tags=["tasks"], dependencies=protected)

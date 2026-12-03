@@ -5,10 +5,12 @@ from app.models.invitation import Invitation
 from app.models.oidc_state import OidcLoginState
 from app.models.push import InstanceKey, PushSubscription, SentNotification
 from app.models.security_event import SecurityEvent
+from app.models.task import Completion, Task, TaskList, TaskRotation
 from app.models.user import OidcIdentity, User, UserSession
 
 __all__ = [
     "AuditEntry",
+    "Completion",
     "Group",
     "IdempotencyKey",
     "InstanceKey",
@@ -20,6 +22,9 @@ __all__ = [
     "PushSubscription",
     "SecurityEvent",
     "SentNotification",
+    "Task",
+    "TaskList",
+    "TaskRotation",
     "User",
     "UserSession",
 ]
