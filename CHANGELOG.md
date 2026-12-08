@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-rc.1 (2026-12-08)
 
 - The skeleton: accounts, sessions, login through an OpenID Connect provider, households with roles and invitation links, members without an account (added by an admin, taken over with a personal link whose page says whose place it is), the hour a household's day ends, Web Push, optional e-mail, the instance administration and the security log. Taken over from the sibling projects.
 - Lists and tasks: one-off (with a date or for some day) or repeating daily, weekly on chosen days, monthly on a day or a weekday ("the last Friday"), yearly; on a fixed date or counted from when it was done (see [docs/recurrence.md](docs/recurrence.md)). Missed dates run together into one overdue task.
