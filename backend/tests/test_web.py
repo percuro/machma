@@ -52,6 +52,10 @@ class WebTest(unittest.TestCase):
             self.assertIn("frame-ancestors 'none'", headers["content-security-policy"])
             self.assertEqual(headers["x-content-type-options"], "nosniff")
             self.assertNotIn("strict-transport-security", headers)  # http PUBLIC_URL in tests
+            # Scripts from this server and nothing that is evaluated; no camera, microphone or place
+            self.assertIn("script-src 'self';", headers["content-security-policy"])
+            self.assertNotIn("unsafe-eval", headers["content-security-policy"])
+            self.assertEqual(headers["permissions-policy"], "camera=(), microphone=(), geolocation=()")
 
     def test_mounted_api_requires_csrf_header(self):
         bare = TestClient(self.client.app)
