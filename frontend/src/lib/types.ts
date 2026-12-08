@@ -217,10 +217,6 @@ export interface OwnSecurityEventPage {
   next_before_id: number | null;
 }
 
-// ---------- Kitchen: units, aisles, products, recipes, the shopping list ----------
-
-/** An exact amount as the server sends it: "200", "3/2", "1/3" */
-
 // --- Lists and tasks (backend/app/schemas/tasks.py) ---------------------------
 
 export type AssignMode = 'person' | 'rotation' | 'open';

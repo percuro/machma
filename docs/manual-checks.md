@@ -1,0 +1,43 @@
+# Manual checks
+
+The automated tests (see [Development](development.md)) run in Chromium and in WebKit on an iPhone screen. What they cannot do is done by hand on a real iPhone before every release that is not a release candidate: installing to the home screen, push notifications, a real loss of connection, and a screen reader. Note the date, the iOS version and what failed; a failure is fixed in another release candidate.
+
+Two people are needed for some steps, or one person with a second device and a second account. The household has one member without an account ("Emma").
+
+## Installed app
+
+1. **Install:** open the address in Safari, Share → Add to Home Screen. The icon and the name are right; the app opens without Safari's bars and stays logged in after closing it.
+2. **Light and dark:** switch the appearance of the phone. Both are readable; the top bar and the area around the notch follow.
+3. **Text size:** Settings → Display → Text Size to the largest step. Today, a list and the task sheet stay usable, nothing is cut off.
+
+## Notifications
+
+1. **Switch on:** Profile → Notifications → On this device, allow, then "Send test". The message arrives with the app closed.
+2. **The daily reminder:** set the hour to the next full hour, have one task due today. The message arrives within a few minutes after the hour, names the task, and a tap opens Today. With nothing due, no message comes.
+3. **A task given to you:** the second person gives you a task. The message arrives at once, and a tap opens that task.
+4. **Taking turns:** the second person ticks off a task that then becomes your turn. No message comes.
+
+## Without a connection
+
+1. **Start:** flight mode on, open the app from the home screen. Today shows the state loaded last, and the banner says so.
+2. **Tick off:** tick three tasks. Each shows its next date at once and is marked as waiting. Close the app and open it again: the ticks are still there.
+3. **Catch up:** flight mode off. The waiting marks go away within a few seconds, and the second device shows the three tasks done once each.
+4. **Two at once:** both devices in flight mode tick the same task, then both go online. It counts once, and the later device is told that someone was quicker.
+
+## People and turns
+
+1. **For a child:** tick off a task of Emma's. The message says "Done for Emma", and the overview counts it for Emma. "Change" gives the credit to yourself instead.
+2. **Taking turns:** a task in turns between you, the second person and Emma. Done by the one whose turn it is, the next one is named. Done by someone else for themselves, the turn stays.
+3. **Taking a place over:** create Emma's personal link and open it on a device that is not logged in. The page names Emma; after creating the account, her tasks and what was done for her are hers.
+
+## VoiceOver
+
+Settings → Accessibility → VoiceOver on. Swipe right and left to move, double-tap to act. A step passes when everything can be reached by swiping, every control says what it is and its state, and nothing is read twice or without meaning.
+
+1. **Log in** and choose a household. The name of the page is read after every change of page.
+2. **Today:** each task reads its title, when it is due ("overdue for 3 days", not only a colour) and whose it is. The round button says what it does ("… done").
+3. **Tick off:** "Done" is read without moving there; Undo and Change can be reached before the message goes away.
+4. **A new task:** every chip of how often, which day and who says whether it is chosen; the sentence with the rule and the next dates are read after a change.
+5. **Taking turns:** move a person up and down in the order with the buttons; the new position is read.
+6. **Who did what:** each person reads their name and number; choosing a person says that it is chosen.
+7. **Household and profile:** swipe through every entry, and log out.

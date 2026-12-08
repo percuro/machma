@@ -1,6 +1,6 @@
 # Design notes
 
-Why mochma works the way it does. The parts every household app needs (accounts, households, links, offline start) come from its sibling [fahrma](https://github.com/percuro/fahrma); this file grows with the tasks.
+Why mochma works the way it does. The parts every household app needs (accounts, households, links, offline start) come from its sibling [fahrma](https://github.com/percuro/fahrma).
 
 ## What it is for
 
@@ -17,6 +17,22 @@ A household app has a handful of people writing a few rows a day. One process wi
 ## Households
 
 Everything belongs to a household, not to a person: whoever leaves keeps nothing, whoever joins sees everything. Each person has their own login, so the audit log can say who changed what. A person can be in several households (their own and their parents', say) and switches on the profile page. Other households are invisible: a foreign ID answers 404, not 403.
+
+## Only the next date is stored
+
+A task that repeats has a rule and one date: when it is due next. There are no rows for future or missed dates. Changing the rule therefore changes nothing that already exists, and a task that was missed three times is one overdue task, not a pile of three. What was done is in the log, which keeps the title and the list of the task at that time, so the overview of who did what survives a task being deleted.
+
+The rule is the app's own and not an iCalendar RRULE: a rule there cannot say "three months after it was last done", and it leaves the 31st out in February instead of taking the last day. The rules are written twice, on the server and in the app (for the preview in the sheet and for ticks made without a connection), and both are checked against the same list of cases; see [recurrence.md](recurrence.md).
+
+## Whose turn it is, and who gets the credit
+
+Two names are kept with every tick: who it counts for and who tapped. A parent ticking off a child's task gives the credit to the child. When people take turns, the turn passes on only when the person whose turn it was gets the credit: if someone else steps in for themselves, it stays that person's turn. Skipping moves the date and nothing else.
+
+The overview of who did what is in the order of the household and never sorted by how much: it is there to see, not to compare.
+
+## Members without an account
+
+A child, or anyone who does not want a login, is a member with a name and nothing else. Tasks can be theirs, and others tick them off for them. A personal link later turns that member into an account: the tasks and the log stay with them, nothing is copied.
 
 ## Languages and errors with codes
 

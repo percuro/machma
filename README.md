@@ -4,9 +4,9 @@
 
 A small, self-hosted web app for a household's chores: what comes back every day, week, month or quarter, who does it, and what is due today. Share lists with the people you live with, hand tasks to one person or take turns, and tick things off with one tap, also without a connection.
 
-> Status: **in development.** Accounts, households, invitations and members without an account work; the tasks follow. See the roadmap.
+> Status: **before 0.1.** Everything listed here works and is tested; the first release follows after a trial in the author's household.
 
-## What there will be
+## What it does
 
 - **Recurring tasks** daily, weekly on chosen days, every few weeks, monthly (the 15th, the last day, the second Tuesday), quarterly or yearly. Each task follows either a **fixed calendar** (bins out every Tuesday, rent on the 1st) or comes back **counted from when it was done** (the filter three months after the last change).
 - **Missed is one item, not a pile:** a fixed task that was not done shows once as overdue, not three times.
@@ -39,6 +39,7 @@ A small, self-hosted web app for a household's chores: what comes back every day
 - [Design notes](docs/design.md): why it works the way it does
 - [Design language](docs/design-language.md): the look, and the rules behind it
 - [Accessibility](docs/accessibility.md)
+- [Manual checks](docs/manual-checks.md): what is tried by hand on an iPhone before a release
 - [Renaming](docs/renaming.md)
 
 ## Sibling projects
