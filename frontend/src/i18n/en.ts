@@ -92,6 +92,12 @@ export const en: Messages = {
   invite: {
     title: 'Invitation',
     titleFor: (group: string) => `Invitation to “${group}”`,
+    titleAs: (group: string, member: string) => `Invitation to “${group}” as ${member}`,
+    takeOverQuestion: (name: string, group: string, member: string) =>
+      `Hello ${name}, do you want to take over the place of “${member}” in “${group}”? The tasks and everything ${member} has done then belong to your account.`,
+    takeOver: 'Take over the place',
+    createAccountAs: (member: string) => `Create your account. The tasks and everything “${member}” has done then belong to you.`,
+    takeOverSubmit: 'Create account and take over',
     invalid: 'This invitation is invalid or has expired. Please ask for a new link.',
     joinQuestion: (name: string, group: string) => `Hello ${name}, would you like to join the household “${group}”?`,
     join: 'Join',

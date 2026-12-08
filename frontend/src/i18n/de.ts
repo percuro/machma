@@ -91,6 +91,12 @@ export const de = {
   invite: {
     title: 'Einladung',
     titleFor: (group: string) => `Einladung zu „${group}“`,
+    titleAs: (group: string, member: string) => `Einladung zu „${group}“ als ${member}`,
+    takeOverQuestion: (name: string, group: string, member: string) =>
+      `Hallo ${name}, möchtest du in „${group}“ den Platz von „${member}“ übernehmen? Die Aufgaben und alles, was ${member} erledigt hat, gehören dann zu deinem Zugang.`,
+    takeOver: 'Platz übernehmen',
+    createAccountAs: (member: string) => `Lege deinen Zugang an. Die Aufgaben und alles, was „${member}“ erledigt hat, gehören dann dir.`,
+    takeOverSubmit: 'Zugang anlegen und Platz übernehmen',
     invalid: 'Diese Einladung ist ungültig oder abgelaufen. Bitte um einen neuen Link.',
     joinQuestion: (name: string, group: string) =>
       `Hallo ${name}, möchtest du dem Haushalt „${group}“ beitreten?`,
