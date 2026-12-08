@@ -109,6 +109,29 @@ class BodyLimitTest(unittest.TestCase):
         self.assertEqual(response.status_code, 411)
         self.assertEqual(response.json()["detail"]["code"], "length_required")
 
+    def test_uploads_are_exempt_under_the_api_mount(self):
+        """As served (app.web mounts the API at /api): a household export of more than 1 MB reaches
+        its route, which has its own limit, and other large requests are still refused."""
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        from app.main import app as api
+        from tests.support import HEADERS, PASSWORD
+
+        served = FastAPI()
+        served.mount("/api", api)
+        client = TestClient(served, headers=HEADERS)
+        login = client.post("/api/v1/auth/login", json={"username": "alex", "password": PASSWORD})
+        self.assertEqual(login.status_code, 200, login.text)
+        body = b'{"format": "' + b"A" * (2 * 1024 * 1024) + b'"}'
+        headers = {"Content-Type": "application/json"}
+
+        for path in ("/api/v1/groups/import/preview", "/api/v1/groups/import"):
+            response = client.post(path, content=body, headers=headers)
+            self.assertNotEqual(response.status_code, 413, response.text)
+        response = client.patch("/api/v1/auth/me", content=body, headers=headers)
+        self.assertEqual(response.status_code, 413)
+
     def test_small_requests_pass(self):
         response = self.client.patch("/v1/auth/me", json={"display_name": "Alex"})
         self.assertEqual(response.status_code, 200, response.text)
