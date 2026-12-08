@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { anonymousPage, axeViolations, createHousehold } from './helpers';
+import { addChild, anonymousPage, axeViolations, createHousehold, createList, createTask, householdToday } from './helpers';
 
 // design.spec.ts scans every page of a household as it loads; this covers what appears after a
-// click, the administration, the pages without an account, the English interface and the change of page.
+// click (also on the task pages), the administration, the pages without an account, the English interface and the change of page.
 
 async function heading(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -51,6 +51,54 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(found).toEqual([]);
   });
 
+  test(`what a click opens on the task pages without violations in the ${scheme} scheme`, async ({ page, request }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    const found: string[] = [];
+    const { group } = await createHousehold(request);
+    const emma = await addChild(request, group.id, 'Emma');
+    const today = await householdToday(request, group.id);
+    const list = await createList(request, group.id, 'Kinder');
+    const child = { list_id: list.id, due_on: today, assign_mode: 'person', assignee_id: emma };
+    await createTask(request, group.id, { ...child, title: 'Zimmer aufräumen' });
+    await createTask(request, group.id, { ...child, title: 'Hausübung' });
+
+    // The message after a tick, with its buttons
+    await page.goto(`/g/${group.id}/lists/${list.id}`);
+    await heading(page);
+    const toast = page.getByRole('status').filter({ has: page.getByRole('button') });
+    await page.getByRole('button', { name: 'Zimmer aufräumen für Emma erledigt' }).click();
+    await expect(toast).toContainText('Erledigt für Emma');
+    found.push(...(await axeViolations(page, 'message after a tick')));
+
+    // The sheet that asks who it counts for; the message goes away by itself, so a second tick opens it
+    await page.getByRole('button', { name: 'Hausübung für Emma erledigt' }).click();
+    await toast.getByRole('button', { name: 'Ändern' }).click();
+    const credit = page.getByRole('dialog', { name: 'Für wen zählt es?' });
+    await expect(credit).toBeVisible();
+    found.push(...(await axeViolations(page, 'who it counts for')));
+    await page.keyboard.press('Escape');
+    await expect(credit).toBeHidden();
+
+    // The sheet of a list
+    await page.getByRole('button', { name: 'Liste bearbeiten' }).click();
+    const edit = page.getByRole('dialog', { name: 'Liste bearbeiten' });
+    await expect(edit).toBeVisible();
+    found.push(...(await axeViolations(page, 'the sheet of a list')));
+    await page.keyboard.press('Escape');
+    await expect(edit).toBeHidden();
+
+    // A new task with every part of its form open: a weekday of the month, in turns
+    await page.goto(`/g/${group.id}/tasks/new?list=${list.id}`);
+    await heading(page);
+    await page.getByRole('group', { name: 'Wie oft' }).getByRole('button', { name: 'Monatlich' }).click();
+    await page.getByRole('group', { name: 'Welcher Tag' }).getByRole('button', { name: 'Wochentag im Monat' }).click();
+    await page.getByRole('group', { name: 'Wer es macht' }).getByRole('button', { name: 'Reihum' }).click();
+    await expect(page.getByRole('list', { name: 'Reihenfolge' }).getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByRole('list', { name: 'Nächste Termine' }).getByRole('listitem')).toHaveCount(3);
+    found.push(...(await axeViolations(page, 'a new task, monthly and in turns')));
+    expect(found).toEqual([]);
+  });
+
   test(`pages without an account without violations in the ${scheme} scheme`, async ({ browser }) => {
     const { context, page } = await anonymousPage(browser);
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
@@ -91,12 +139,20 @@ test('the English interface without violations', async ({ page, request }) => {
   expect((await request.patch('/api/v1/auth/me', { data: { locale: 'en' } })).status()).toBe(200);
   try {
     const found: string[] = [];
-    for (const path of [`/g/${group.id}/today`, `/g/${group.id}/lists`, `/g/${group.id}/household`, '/profile', '/admin']) {
+    const g = `/g/${group.id}`;
+    // A new task twice: before there is a list it only says so, with one it is the form
+    const paths = [`${g}/today`, `${g}/lists`, `${g}/tasks/new`, `${g}/distribution`, `${g}/household`, '/profile', '/admin'];
+    for (const path of paths) {
       await page.goto(path);
       await heading(page);
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       found.push(...(await axeViolations(page, `en ${path}`)));
     }
+    await createList(request, group.id, 'Flat');
+    await page.goto(`${g}/tasks/new`);
+    await expect(page.getByRole('heading', { level: 1, name: 'New task' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    found.push(...(await axeViolations(page, 'en the form of a new task')));
     expect(found).toEqual([]);
   } finally {
     await request.patch('/api/v1/auth/me', { data: { locale: null } });

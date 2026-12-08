@@ -40,6 +40,14 @@ Tests and checks:
 ../.venv/bin/ruff check . && ../.venv/bin/ruff format --check .
 ```
 
+How fast the pages load with a large household (300 tasks in 8 lists, 4 people, about 600 entries in the log) is measured by hand, before and after a change to the queries:
+
+```bash
+../.venv/bin/python -m tests.bench          # --small for a tenth of it
+```
+
+It fills a household through the API into an SQLite file with the app's pragmas and times every GET a page makes. The board (Today and the lists) has a budget of 100 ms for the median; the exit code is 1 above it. On the author's laptop the board takes about 16 ms and answers with 130 kB.
+
 Database changes: edit the models in `app/models/`, then `../.venv/bin/alembic revision --autogenerate -m "…"` and review the generated file in `alembic/versions/`. CI checks that the migrations match the models (`alembic check`).
 
 ## Frontend
@@ -82,6 +90,19 @@ E2E_OIDC=1 E2E_BASE_URL=http://localhost:8000 npx playwright test
 ```
 
 Without `E2E_OIDC=1` they are skipped. The backend unit tests use an in-process fake provider (`backend/tests/oidc_fake.py`).
+
+What the specs in `e2e/tests/` cover:
+
+| Spec | What |
+|---|---|
+| `tasks`, `today` | ticking off, undo, skip, postpone, done on an earlier day, a list and the task sheet, ticks made without a connection, two devices ticking the same task |
+| `recurrence` | the sheet says the rule in words, and its preview shows the dates the server then stores |
+| `rotation` | taking turns: the order, someone else doing it, a member who left |
+| `placeholders` | a child without an account, ticked off for them, taking the place over with a personal link |
+| `distribution` | who did what, by list, period and person |
+| `push`, `mail` | messages, against an instance that writes them to a directory (see below) |
+| `accounts`, `settings`, `oidc`, `offline` | accounts and households, the profile, login through a provider, starting without a connection |
+| `design`, `accessibility` | axe on every page and dialog, 320 px, focus and titles |
 
 Accessibility: `design.spec.ts` and `accessibility.spec.ts` scan pages and dialogs with axe (WCAG 2.2 AA); see [Accessibility](accessibility.md).
 

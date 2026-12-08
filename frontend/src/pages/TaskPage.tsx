@@ -38,7 +38,7 @@ export function TaskPage() {
   const board = b.board!;
   const lists = board.lists.filter((list) => !list.archived);
   if (taskId === undefined) {
-    if (lists.length === 0) return <>{back}<p className="empty">{t.today.firstList}</p></>;
+    if (lists.length === 0) return <>{back}<h1>{t.task.newTitle}</h1><p className="empty">{t.today.firstList}</p></>;
     const wanted = Number(search.get('list'));
     const listId = lists.some((list) => list.id === wanted) ? wanted : lists[0].id;
     return <>{back}<TaskForm b={b} task={null} listId={listId} /></>;
