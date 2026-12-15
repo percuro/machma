@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The product is called machma (before: mochma). Only the name changes; data, sessions and installed web apps of the old name keep working, see `docs/renaming.md`. The theme and the icons still come from the design language under the old name until its next version.
+
 ## 0.1.0-rc.1 (2026-12-08)
 
 - The skeleton: accounts, sessions, login through an OpenID Connect provider, households with roles and invitation links, members without an account (added by an admin, taken over with a personal link whose page says whose place it is), the hour a household's day ends, Web Push, optional e-mail, the instance administration and the security log. Taken over from the sibling projects.

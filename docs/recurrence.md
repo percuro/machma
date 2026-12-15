@@ -1,6 +1,6 @@
 # Recurring tasks
 
-How mochma decides when a task is due. The rules live twice, in `backend/app/services/recurrence.py` and `frontend/src/lib/recurrence.ts`, and both are checked against the same cases in `backend/tests/fixtures/recurrence_cases.json`. The web app needs its copy to show the next date at once after a task was ticked off without a connection.
+How machma decides when a task is due. The rules live twice, in `backend/app/services/recurrence.py` and `frontend/src/lib/recurrence.ts`, and both are checked against the same cases in `backend/tests/fixtures/recurrence_cases.json`. The web app needs its copy to show the next date at once after a task was ticked off without a connection.
 
 ## The rule
 

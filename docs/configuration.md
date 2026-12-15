@@ -22,7 +22,7 @@ An empty variable means its default. Switches take `true`/`false`, `on`/`off`, `
 | `IMPRINT_URL`, `PRIVACY_URL`, `TERMS_URL` | – | Links to the operator's imprint, privacy policy and terms of use, shown on the login, registration, invitation and profile pages. With `TERMS_URL` and open registration, new accounts must accept the terms. The texts themselves are yours to write and host. |
 | `OIDC_ISSUER` | – (off) | Login through your own OpenID Connect provider (Authelia, Authentik, Pocket ID, Keycloak, …), in addition to passwords or instead of them. With `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (or `OIDC_CLIENT_SECRET_FILE`), `OIDC_SCOPES`, `OIDC_LABEL` and `OIDC_AUTO_CREATE`; see [Login through your own provider](oidc.md). |
 | `PASSWORD_LOGIN` | `on` | `off`: no passwords; accounts log in, register and are set up only through the provider. Needs `OIDC_ISSUER`. |
-| `MAIL_FROM` | – | Sender of e-mails, e.g. `mochma <noreply@example.org>`. E-mail is optional and off unless `MAIL_FROM` and `SMTP_HOST` are set; see [E-mail](#e-mail). |
+| `MAIL_FROM` | – | Sender of e-mails, e.g. `machma <noreply@example.org>`. E-mail is optional and off unless `MAIL_FROM` and `SMTP_HOST` are set; see [E-mail](#e-mail). |
 | `SMTP_HOST` | – | Mail server that accepts the mails for delivery (your provider's SMTP relay). |
 | `SMTP_PORT` | `587` (`465` with `tls`, `25` with `none`) | Port of the mail server. |
 | `SMTP_SECURITY` | `starttls` | `starttls` (port 587), `tls` (implicit TLS, port 465) or `none` (only for a relay on the same host). |
@@ -53,7 +53,7 @@ Without e-mail everything works with links that admins copy and pass on. With `M
 Mails are plain text in the recipient's language, sent after the response; a failure is logged without the address. Test the setup by requesting a confirmation link for your own address in the profile.
 
 ```env
-MAIL_FROM=mochma <noreply@chores.example.org>
+MAIL_FROM=machma <noreply@chores.example.org>
 SMTP_HOST=smtp.example.org
 SMTP_USERNAME=noreply@chores.example.org
 SMTP_PASSWORD=…
@@ -74,7 +74,7 @@ Notifications work without configuration. On first use the instance creates a ke
 
 ## Deleting unused accounts
 
-When you host mochma for others, personal data should not stay forever. With `INACTIVE_DELETE_MONTHS=24`, say, an account nobody has used for 24 months is deleted exactly as if its owner had deleted it: login, name and e-mail address go, what it entered stays under an anonymous name in households that have other members, and households without other members are deleted with everything in them.
+When you host machma for others, personal data should not stay forever. With `INACTIVE_DELETE_MONTHS=24`, say, an account nobody has used for 24 months is deleted exactly as if its owner had deleted it: login, name and e-mail address go, what it entered stays under an anonymous name in households that have other members, and households without other members are deleted with everything in them.
 
 - **Warning:** 30 days before, by e-mail to the account's confirmed address. Using the app in between – any request with a valid login counts – cancels it. Accounts without an address (or without e-mail on the instance) are not warned but get the same 30 days after the moment they would have been, so switching the setting on never deletes anything on the same day.
 - **Never deleted automatically:** instance admins, and accounts an admin deactivated (that is the admins' decision).

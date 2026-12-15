@@ -1,11 +1,11 @@
 # Accessibility
 
-mochma aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA: usable with a keyboard alone, with a screen reader, with large text and at 320 px width, in the light and the dark scheme.
+machma aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA: usable with a keyboard alone, with a screen reader, with large text and at 320 px width, in the light and the dark scheme.
 
 ## What is built in
 
 - **Keyboard:** every action works without a mouse. The focus ring is 3 px wide and has a contrast of at least 3 : 1. A "Skip to content" link leads past the navigation. Tabs (history, administration) move with the arrow keys, Home and End.
-- **Changing pages:** after a change of page the focus moves to the start of the content, as after a page load, and screen readers announce the new page's heading. The window title names the page ("Heute · mochma").
+- **Changing pages:** after a change of page the focus moves to the start of the content, as after a page load, and screen readers announce the new page's heading. The window title names the page ("Heute · machma").
 - **State in words:** whether a task is overdue, a member who left or a failed login are said in text, not only shown by colour or an icon. Messages and errors are live regions.
 - **Dialogs and sheets** (confirmations, a task) are native modal dialogs: the focus stays inside, Escape closes them, and the focus returns to the button that opened them.
 - **Text size:** on iPhone and iPad the text follows the system text size, because an installed web app has no browser zoom; elsewhere the browser's zoom and font size work without sideways scrolling down to 320 px.

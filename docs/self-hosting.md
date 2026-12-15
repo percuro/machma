@@ -5,8 +5,8 @@ You need a Linux host with Docker and Docker Compose, a domain name pointing to 
 ## Install
 
 ```bash
-mkdir mochma && cd mochma
-curl -fsSLO https://raw.githubusercontent.com/percuro/mochma/main/compose.yaml
+mkdir machma && cd machma
+curl -fsSLO https://raw.githubusercontent.com/percuro/machma/main/compose.yaml
 echo "PUBLIC_URL=https://chores.example.org" > .env
 docker compose up -d
 docker compose logs app
@@ -64,10 +64,10 @@ Labels on the `app` service (remove `ports:`; the app must share a network with 
 ```yaml
     labels:
       - traefik.enable=true
-      - traefik.http.routers.mochma.rule=Host(`chores.example.org`)
-      - traefik.http.routers.mochma.entrypoints=websecure
-      - traefik.http.routers.mochma.tls.certresolver=letsencrypt
-      - traefik.http.services.mochma.loadbalancer.server.port=8000
+      - traefik.http.routers.machma.rule=Host(`chores.example.org`)
+      - traefik.http.routers.machma.entrypoints=websecure
+      - traefik.http.routers.machma.tls.certresolver=letsencrypt
+      - traefik.http.services.machma.loadbalancer.server.port=8000
 ```
 
 ### Nginx Proxy Manager
@@ -106,10 +106,10 @@ Going back to an older release is only possible by restoring a backup.
 Release images are signed with [cosign](https://docs.sigstore.dev/) by the release workflow (keyless, no key to manage) and carry a build provenance attestation:
 
 ```bash
-cosign verify ghcr.io/percuro/mochma:0.1.0 \
-  --certificate-identity-regexp '^https://github.com/percuro/mochma/.github/workflows/release.yml@refs/tags/v' \
+cosign verify ghcr.io/percuro/machma:0.1.0 \
+  --certificate-identity-regexp '^https://github.com/percuro/machma/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-gh attestation verify oci://ghcr.io/percuro/mochma:0.1.0 --repo percuro/mochma
+gh attestation verify oci://ghcr.io/percuro/machma:0.1.0 --repo percuro/machma
 ```
 
 This needs cosign 3 or newer: the signatures are stored in the newer Sigstore bundle format, and cosign 2 answers "no signatures found".
@@ -119,13 +119,13 @@ This needs cosign 3 or newer: the signatures are stored in the newer Sigstore bu
 All data is on the `data` volume: one SQLite file. Create a consistent plain-SQL dump of the database while the app is running:
 
 ```bash
-docker compose exec -T app python -m app.cli.dump_sql > mochma.sql
+docker compose exec -T app python -m app.cli.dump_sql > machma.sql
 ```
 
 The dump is uncompressed on purpose so that deduplicating backup tools such as restic or borg store only the changes. Example nightly cron job with restic:
 
 ```cron
-30 3 * * * cd /srv/mochma && restic backup --stdin-filename mochma.sql --stdin-from-command -- docker compose exec -T app python -m app.cli.dump_sql
+30 3 * * * cd /srv/machma && restic backup --stdin-filename machma.sql --stdin-from-command -- docker compose exec -T app python -m app.cli.dump_sql
 ```
 
 Restore into an empty data volume (the command refuses to overwrite an existing database):
@@ -133,7 +133,7 @@ Restore into an empty data volume (the command refuses to overwrite an existing 
 ```bash
 docker compose stop app
 docker compose run --rm --no-deps app sh -c 'mv /data/app.db /data/app.db.before-restore 2>/dev/null; rm -f /data/app.db-wal /data/app.db-shm'
-docker compose run --rm --no-deps -T app python -m app.cli.restore_sql < mochma.sql
+docker compose run --rm --no-deps -T app python -m app.cli.restore_sql < machma.sql
 docker compose up -d
 ```
 
@@ -141,7 +141,7 @@ Test a restore now and then; a backup you never restored is a hope, not a backup
 
 ## Account management
 
-Accounts are normally created through invitation links: group admins invite people into their group, instance admins can invite people without a group and create password-reset links on the administration page (profile → *Instance administration*). With `REGISTRATION=open`, people can also register themselves. With your own OpenID Connect provider, people can log in there instead of with a mochma password: through an invitation, the registration, by linking their account on the profile page, or automatically; see [Login through your own provider](oidc.md). Everyone can change their password, see and log out their devices, download their data and delete their account on the profile page.
+Accounts are normally created through invitation links: group admins invite people into their group, instance admins can invite people without a group and create password-reset links on the administration page (profile → *Instance administration*). With `REGISTRATION=open`, people can also register themselves. With your own OpenID Connect provider, people can log in there instead of with a machma password: through an invitation, the registration, by linking their account on the profile page, or automatically; see [Login through your own provider](oidc.md). Everyone can change their password, see and log out their devices, download their data and delete their account on the profile page.
 
 From the command line:
 

@@ -1,6 +1,6 @@
 # Design language
 
-mochma shares its design language with [fahrma](https://github.com/percuro/fahrma), a cost tracker for shared cars, [pomale](https://github.com/percuro/pomale), a habit tracker, and kochma, a kitchen app, by the same author. All four are web apps that have to feel right in a browser tab and as an installed app on a phone's home screen. They share spacing, type, components and behaviour; colours, shapes and one signature element belong to each app alone.
+machma shares its design language with [fahrma](https://github.com/percuro/fahrma), a cost tracker for shared cars, [pomale](https://github.com/percuro/pomale), a habit tracker, and kochma, a kitchen app, by the same author. All four are web apps that have to feel right in a browser tab and as an installed app on a phone's home screen. They share spacing, type, components and behaviour; colours, shapes and one signature element belong to each app alone.
 
 The apps follow the ergonomic rules of iOS and Android (target sizes, navigation at the bottom, safe areas, the system font) but imitate neither system's look.
 
@@ -45,7 +45,7 @@ Every colour in the interface is a role. Both apps define the same roles in thei
 
 App frame (`.topbar`, `.brand`, `.appnav`, `.content`), button (`.button` with `.primary`, `.quiet`, `.danger`, `.small`, `.icon`), `.icon-button`, `.link-button`, field (`.field`, `.hint`, `.error`), `.chips` / `.chip`, `.stepper`, `.card` (and `.card.feature`), `.list` / `.row`, `.badge`, `.stats` / `.stat`, `.notice`, `.dialog` (a sheet from the bottom on a phone), `.toast`, `.banner`, tables.
 
-## The character of mochma: petrol on linen
+## The character of machma: petrol on linen
 
 | | |
 |---|---|
@@ -73,12 +73,12 @@ frontend/src/styles/tokens.test.ts   contrast test of the theme       shared
 frontend/src/components/Icons.tsx    the icon set                     shared
 frontend/scripts/design-pull.sh      takes the shared files in        shared
 frontend/design-language.lock        the version they come from
-frontend/src/styles/theme.css        colour roles, radii of mochma
-frontend/src/styles/app.css          what only mochma has
+frontend/src/styles/theme.css        colour roles, radii of machma
+frontend/src/styles/app.css          what only machma has
 frontend/src/app/icon.svg            app icon; `node scripts/icons.mjs` writes public/
 ```
 
-The files marked *shared* are identical in fahrma, pomale, kochma and mochma; `theme.css` is the theme of mochma there. They come from the maintainer's design language, a private repository: `frontend/scripts/design-pull.sh` takes a tagged version of it, `frontend/design-language.lock` names that version, and `frontend/scripts/design-pull.sh --check` shows whether the copies still match it. The copies are checked in, so building never needs that repository. If a change to them is needed, make it here and say so in the pull request; the maintainer carries it into the design language and on to the other projects.
+The files marked *shared* are identical in fahrma, pomale, kochma and machma; `theme.css` is the theme of machma there. They come from the maintainer's design language, a private repository: `frontend/scripts/design-pull.sh` takes a tagged version of it, `frontend/design-language.lock` names that version, and `frontend/scripts/design-pull.sh --check` shows whether the copies still match it. The copies are checked in, so building never needs that repository. If a change to them is needed, make it here and say so in the pull request; the maintainer carries it into the design language and on to the other projects.
 
 Checks: `npm test` (contrast of the theme), and in `e2e/tests/design.spec.ts` an automatic WCAG 2.2 AA scan of the main pages in both colour schemes, no sideways scrolling at 320 px, the window title and the position of the navigation.
 

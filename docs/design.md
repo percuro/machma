@@ -1,6 +1,6 @@
 # Design notes
 
-Why mochma works the way it does. The parts every household app needs (accounts, households, links, offline start) come from its sibling [fahrma](https://github.com/percuro/fahrma).
+Why machma works the way it does. The parts every household app needs (accounts, households, links, offline start) come from its sibling [fahrma](https://github.com/percuro/fahrma).
 
 ## What it is for
 

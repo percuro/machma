@@ -1,6 +1,6 @@
-# mochma
+# machma
 
-> **mochma** (MOCH-mah): Austrian for "let's do it".
+> **machma** (MOCH-mah): Austrian for "let's do it".
 
 A small, self-hosted web app for a household's chores: what comes back every day, week, month or quarter, who does it, and what is due today. Share lists with the people you live with, hand tasks to one person or take turns, and tick things off with one tap, also without a connection.
 
@@ -44,7 +44,7 @@ A small, self-hosted web app for a household's chores: what comes back every day
 
 ## Sibling projects
 
-[fahrma](https://github.com/percuro/fahrma), a cost tracker for shared cars, and [pomale](https://github.com/percuro/pomale), a habit tracker, are by the same author: hosted the same way, under the same license, and built with the same [design language](docs/design-language.md) in a different character. mochma started from the accounts and households of its siblings.
+[fahrma](https://github.com/percuro/fahrma), a cost tracker for shared cars, and [pomale](https://github.com/percuro/pomale), a habit tracker, are by the same author: hosted the same way, under the same license, and built with the same [design language](docs/design-language.md) in a different character. machma started from the accounts and households of its siblings.
 
 ## License
 
