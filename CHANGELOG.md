@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Opened from another app, logged in:** with `?via=provider` in the address, machma starts the login at the provider right away instead of showing its login page, and comes back to the page that was asked for. vorzimma, the household's overview, opens machma this way. A failed login ends on the login page with its message, once. See [Login through your own provider](docs/oidc.md#opened-from-another-app-viaprovider).
+- A login at the provider now always comes back to the page it started from, not to the start page.
 - The product is called machma (before: mochma). Only the name changes; data, sessions and installed web apps of the old name keep working, see `docs/renaming.md`. The theme and the icons still come from the design language under the old name until its next version.
 
 ## 0.1.0-rc.1 (2026-12-08)
