@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-rc.2 (2026-12-17)
 
+- **Keys for other apps:** in the profile, a person creates a key that reads one household's day: what is due today or overdue, whose turn it is, and how much was done (`GET /api/v1/groups/{id}/today`, or tomorrow with `?date=`). It can do nothing else. vorzimma, the household's overview, shows its card *Tasks* with it. Revoking takes effect at once; creating and revoking appear in the security log. See [Keys for other apps](docs/api.md).
+- The OpenAPI document marks what is stable for other apps; a test keeps it compatible.
+- Database: migration 0002 adds the keys.
 - **Opened from another app, logged in:** with `?via=provider` in the address, machma starts the login at the provider right away instead of showing its login page, and comes back to the page that was asked for. vorzimma, the household's overview, opens machma this way. A failed login ends on the login page with its message, once. See [Login through your own provider](docs/oidc.md#opened-from-another-app-viaprovider).
 - A login at the provider now always comes back to the page it started from, not to the start page.
 - The product is called machma (before: mochma). Only the name changes; data, sessions and installed web apps of the old name keep working, see `docs/renaming.md`. The theme and the icons still come from the design language under the old name until its next version.

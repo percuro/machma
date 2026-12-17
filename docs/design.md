@@ -46,6 +46,10 @@ Deleting removes the login, the devices and the name. What the account entered s
 
 Everything works with one-time links that people pass on themselves. With a mail server set up, the same links can be mailed, a forgotten password can be reset, and addresses are confirmed before they are used.
 
+## Keys for other apps read, nothing more
+
+A household's start page or Home Assistant only needs to know what is due. A key opens exactly that one address and nothing else: every route a key may reach is listed, a new route stays closed until it is added, and a test tries every route of the app with a key. Ticking off stays in the app, where it is clear who did it. A key belongs to a person and one household and ends when the person leaves it; the server keeps only its hash.
+
 ## Links that do not leak
 
 The token of a one-time link sits in the URL fragment (`/invite#<token>`), which browsers never send to a server: it appears in no access log and no Referer header. The server stores only its hash, and the first use wins.

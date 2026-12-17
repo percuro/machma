@@ -21,7 +21,8 @@ from app.schemas.tasks import (
     TaskUpdate,
     VersionWrite,
 )
-from app.services import completion_service, notification_service, task_service
+from app.schemas.today import Today
+from app.services import completion_service, notification_service, task_service, today_service
 from app.services.access import GroupContext
 from app.services.idempotency import idempotency_key
 
@@ -45,6 +46,17 @@ def _tell(
 def read_board(ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)):
     """Everything the app shows on Today and in the lists, in one answer it can keep offline."""
     return task_service.board(ctx, today)
+
+
+@router.get("/{group_id}/today", response_model=Today)
+def read_today(
+    day: date | None = Query(default=None, alias="date", description="Today (default) or tomorrow"),
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+):
+    """The household's day for other apps: what is due (today also what is overdue), whose turn
+    it is, and how much was done. Stable; a key with the scope "read" reaches it."""
+    return today_service.day_of(ctx, today_service.check_day(day, today), today)
 
 
 # --- Lists --------------------------------------------------------------------

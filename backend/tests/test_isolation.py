@@ -37,6 +37,7 @@ ROUTES = {
     ("GET", "/v1/groups/{group_id}/tasks/{task_id}/history"): (404, None),
     ("POST", "/v1/groups/{group_id}/completions/{completion_id}/undo"): (404, None),
     ("DELETE", "/v1/account/sessions/{session_id}"): (404, None),
+    ("DELETE", "/v1/account/tokens/{token_id}"): (404, None),
     # Admin routes act on other accounts by design: a normal account gets 403
     ("PATCH", "/v1/admin/users/{user_id}"): (403, {"is_active": False}),
     ("DELETE", "/v1/admin/users/{user_id}"): (403, None),
@@ -60,6 +61,7 @@ GROUP_ROUTES = [
     ("POST", "/members", {"display_name": "x"}),
     ("GET", "/export.json", None),
     ("GET", "/board", None),
+    ("GET", "/today", None),
     ("GET", "/distribution", None),
     ("POST", "/lists", {"name": "x"}),
     ("PUT", "/lists/order", {"list_ids": []}),
@@ -120,6 +122,9 @@ class IsolationTest(unittest.TestCase):
             "user_id": carl_id,
             "session_id": self.bert.get("/v1/account/sessions").json()[0]["id"],
             "invitation_id": self.anna.post("/v1/admin/invitations", json={}).json()["id"],
+            "token_id": self.bert.post(
+                "/v1/account/tokens", json={"label": "Start page", "group_id": gid, "scopes": ["read"]}
+            ).json()["id"],
         }
         self.before = self.snapshot()
         # Anna's own household, to try Bert's object IDs inside a household she belongs to
@@ -129,7 +134,7 @@ class IsolationTest(unittest.TestCase):
         self.env.close()
 
     def snapshot(self) -> dict:
-        paths = ("", "/audit", "/export.json", "/board", "/distribution")
+        paths = ("", "/audit", "/export.json", "/board", "/distribution", "/today")
         state = {path: self.bert.get(f"{self.base}{path}").json() for path in paths}
         state["/export.json"].pop("exported_at")
         return state

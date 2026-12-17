@@ -20,14 +20,15 @@ A small, self-hosted web app for a household's chores: what comes back every day
 - **Households with roles:** every person has their own login; admins invite others with a one-time link. A person can be in several households.
 - **Login through your own provider** (optional): Authelia, Authentik, Pocket ID, Keycloak or any other OpenID Connect provider, next to passwords or instead of them. See [docs/oidc.md](docs/oidc.md).
 - **Optional e-mail:** forgot password, confirmed addresses, invitations by mail. Without it, everything works with links.
+- **Keys for other apps:** a start page such as vorzimma, Home Assistant or a shortcut can read what is due today, with a key that can do nothing else. See [docs/api.md](docs/api.md).
 - **Your data stays yours:** see and log out your devices, download what is stored about your account, or delete it.
 - **German and English**, light and dark, installable on iPhone, Android and desktop.
 - **Small footprint:** one container, one SQLite file, no external services.
 
 ## Roadmap
 
-- **0.1** recurring and one-off tasks in lists, assignment by person, in turns or open, members without an account, today's view, who did what, daily reminder, ticking off without a connection
-- **0.2** pausing tasks (holidays), the digest for children to their parents, keys for other apps, a calendar feed
+- **0.1** recurring and one-off tasks in lists, assignment by person, in turns or open, members without an account, today's view, who did what, daily reminder, ticking off without a connection, keys for other apps to read the day
+- **0.2** pausing tasks (holidays), the digest for children to their parents, a calendar feed
 
 ## Documentation
 
@@ -35,6 +36,7 @@ A small, self-hosted web app for a household's chores: what comes back every day
 - [Configuration](docs/configuration.md): all environment variables
 - [Recurring tasks](docs/recurrence.md): when a task is due, fixed or counted from when it was done, missed dates, taking turns
 - [Login through your own provider](docs/oidc.md)
+- [Keys for other apps](docs/api.md): what another app can read, and how
 - [Development](docs/development.md): running and testing from source
 - [Design notes](docs/design.md): why it works the way it does
 - [Design language](docs/design-language.md): the look, and the rules behind it

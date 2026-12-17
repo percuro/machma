@@ -1,3 +1,4 @@
+from app.models.api_token import ApiToken
 from app.models.audit import AuditEntry
 from app.models.group import Group, Invite, Membership
 from app.models.idempotency import IdempotencyKey
@@ -9,6 +10,7 @@ from app.models.task import Completion, Task, TaskList, TaskRotation
 from app.models.user import OidcIdentity, User, UserSession
 
 __all__ = [
+    "ApiToken",
     "AuditEntry",
     "Completion",
     "Group",
