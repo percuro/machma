@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-rc.4 (2026-12-18)
+
+- **A line on Today:** type what needs doing, press Enter, and it is there, for today and for yourself. Once something is typed, chips offer tomorrow or some day, anyone instead of yourself, and the list (the one used last is offered again).
+- **A tap on a task opens its sheet** instead of its form: the note, with web addresses as links, and what is done with a task most often one tap away: done, done for someone else, tomorrow, in three days, on Saturday or on a day from the calendar, skip. *Edit* leads to the task's page as before, *Copy* starts a new task with the same rule, people and note.
+- **Done today:** what was ticked off or skipped today stays at the end of Today, with who it counts for, and can be taken back there all day, not only for the six seconds of the message. Ticks still waiting for a connection show there too. A quiet line says how far the day is ("2 of 5 done"); there are still no points and no streaks.
+- **A list in parts:** due, later, some day, done, each with its number, instead of one long row.
+- **Search** on the page of the lists: finds tasks of all lists by words of the title or the note, without minding case or accents, and ticking off works from what it found.
+- Fixed: the labels *Overdue*, *Today* and *Soon* sat right on the card above them.
+- No migration; nothing changes for other apps.
+
 ## 0.1.0-rc.3 (2026-12-18)
 
 - **Fixed:** opened with `?via=provider` by someone already signed in, the start page stayed blank: taking the parameter off the address undid the start's redirect. The marks of another app now leave the address before the app starts.

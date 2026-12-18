@@ -13,7 +13,8 @@ A small, self-hosted web app for a household's chores: what comes back every day
 - **One-off tasks** in the same lists.
 - **Who does it:** one person, **taking turns** (after each time the next one), or open to anyone. What was done and by whom is noted either way.
 - **Members without an account,** such as children: tasks can be theirs, others tick them off for them, and the work counts for them. Later they can take their place over with a personal link.
-- **Today at a glance:** overdue, today, soon; mine, everyone's or open to anyone.
+- **Today at a glance:** overdue, today, soon; mine, everyone's or open to anyone. One line adds a task, a tap on a task offers done, another day or skip, and what was done today stays in sight and can be taken back.
+- **Search** over all lists, by title and note.
 - **Who did what** over the last weeks, as an overview, not a ranking: no points, no streaks.
 - **A reminder on your phone** once a day with what is due, and when someone gives you a task (optional, per person).
 - **Works without a connection:** tick off on the way, it catches up afterwards; a task done by two people at once is never counted twice.

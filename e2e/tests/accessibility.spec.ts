@@ -87,6 +87,31 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape');
     await expect(edit).toBeHidden();
 
+    // Today with what was done, the line for a new task with its choices, and the sheet of a task
+    await createTask(request, group.id, {
+      list_id: list.id, title: 'Bad putzen', rule: { freq: 'week' }, anchor_on: today, note: 'Mittel unter der Spüle: https://example.org/putzplan',
+    });
+    await page.goto(`/g/${group.id}/today`);
+    await heading(page);
+    await expect(page.getByRole('region', { name: /^Heute erledigt/ }).getByRole('listitem')).toHaveCount(2);
+    await page.getByLabel('Neue Aufgabe').fill('Altglas wegbringen');
+    await expect(page.getByRole('group', { name: 'Wann' })).toBeVisible();
+    found.push(...(await axeViolations(page, 'today with what was done and the choices of the line')));
+    await page.getByLabel('Neue Aufgabe').fill('');
+    await page.getByRole('button', { name: /^Bad putzen.*jeden/ }).click();
+    const taskSheet = page.getByRole('dialog', { name: 'Bad putzen' });
+    await expect(taskSheet.getByRole('link', { name: 'https://example.org/putzplan' })).toBeVisible();
+    found.push(...(await axeViolations(page, 'the sheet of a task')));
+    await page.keyboard.press('Escape');
+    await expect(taskSheet).toBeHidden();
+
+    // What the search over all lists found
+    await page.goto(`/g/${group.id}/lists`);
+    await heading(page);
+    await page.getByLabel('Aufgaben suchen').fill('putzen');
+    await expect(page.getByRole('region', { name: '1 Treffer' })).toBeVisible();
+    found.push(...(await axeViolations(page, 'what the search found')));
+
     // A new task with every part of its form open: a weekday of the month, in turns
     await page.goto(`/g/${group.id}/tasks/new?list=${list.id}`);
     await heading(page);

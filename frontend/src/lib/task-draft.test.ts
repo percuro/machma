@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { task } from '../test/tasks';
 import { DEFAULT_RULE } from './recurrence';
-import { createBody, draftOf, freshDraft, missing, nextDates, nextInTurn, restarts, ruleOf, updateBody } from './task-draft';
+import { copyDraft, createBody, draftOf, freshDraft, missing, nextDates, nextInTurn, restarts, ruleOf, updateBody } from './task-draft';
 
 const TODAY = '2026-12-01';
 
@@ -63,5 +63,32 @@ describe('changing a task', () => {
     expect(updateBody(draft, turns)).toEqual({ version: 4, assign_mode: 'rotation', rotation: [3, 2, 1] });
     const next = { ...draft, nextUserId: 3 };
     expect(updateBody(next, turns)).toMatchObject({ next_user_id: 3 });
+  });
+});
+
+describe('a copy of a task', () => {
+  it('keeps the rule, the people and the note, and starts from today', () => {
+    const source = task({ title: 'Bad putzen', note: 'Mittel unter der Spüle', assign_mode: 'rotation', rotation: [1, 2], assignee_id: 1, list_id: 7 });
+    const body = createBody(copyDraft(source, TODAY, 7));
+    expect(body).toMatchObject({
+      list_id: 7,
+      title: 'Bad putzen',
+      note: 'Mittel unter der Spüle',
+      rule: { freq: 'week', weekdays: 0b10 },
+      anchor_on: TODAY,
+      assign_mode: 'rotation',
+      rotation: [1, 2],
+    });
+  });
+
+  it('moves a one-off date that is past to today, and keeps a later one', () => {
+    const once = { rule: DEFAULT_RULE, series_due: null };
+    expect(copyDraft(task({ ...once, due_on: '2026-11-20' }), TODAY, 1).dueOn).toBe(TODAY);
+    expect(copyDraft(task({ ...once, due_on: '2026-12-24' }), TODAY, 1).dueOn).toBe('2026-12-24');
+    expect(copyDraft(task({ ...once, due_on: null }), TODAY, 1).dueOn).toBe('');
+  });
+
+  it('goes to the list it is given when the source\'s list is archived', () => {
+    expect(copyDraft(task({ list_id: 7 }), TODAY, 2).listId).toBe(2);
   });
 });

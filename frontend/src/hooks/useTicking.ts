@@ -50,6 +50,20 @@ export function useTicking(b: ReturnType<typeof useBoard>) {
     [takeBackTick, toast, t],
   );
 
+  /** Take back an entry of the log (from "done today"); only the latest entry of a task can be. */
+  const undoLogged = useCallback(
+    (completionId: number) => {
+      undoCompletion(gid, completionId).then(
+        (result) => {
+          put(gid, result, completionId);
+          toast(t.tasks.undone);
+        },
+        (error: unknown) => toast(errorText(error)),
+      );
+    },
+    [gid, put, toast, t],
+  );
+
   const done = useCallback(
     (task: Task, doneBy: number | null = null, on?: string) => {
       const queued = b.tick(task, 'done', doneBy, on);
@@ -111,5 +125,5 @@ export function useTicking(b: ReturnType<typeof useBoard>) {
     [gid, done, takeBackTick, toast],
   );
 
-  return { done, skip, toggle, undo, question, ask: setQuestion, credit, close: () => setQuestion(null) };
+  return { done, skip, toggle, undo, undoLogged, question, ask: setQuestion, credit, close: () => setQuestion(null) };
 }

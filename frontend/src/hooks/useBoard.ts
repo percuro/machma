@@ -134,6 +134,13 @@ export function useBoard() {
     [me.id, gid, today, sync],
   );
 
+  // Ticks the server has not answered yet: the task is still at the version they were made on
+  const pending = useMemo(
+    () =>
+      queue.filter((q) => !q.error && query.data?.tasks.some((task) => task.id === q.action.taskId && task.version === q.action.version)),
+    [queue, query.data],
+  );
+
   return {
     query,
     board,
@@ -142,6 +149,7 @@ export function useBoard() {
     members: group.data?.members ?? [],
     tick,
     sync,
+    pending,
     waiting: queue.filter((q) => !q.error).length,
     refused: queue.filter((q) => q.error),
   };

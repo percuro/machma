@@ -1,15 +1,19 @@
-import { useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { CreditSheet } from '../components/CreditSheet';
+import { DoneToday } from '../components/DoneToday';
 import { PlusIcon } from '../components/Icons';
 import { queryState } from '../components/queryState';
+import { QuickAdd } from '../components/QuickAdd';
 import { TaskRow } from '../components/TaskRow';
 import { WaitingTicks } from '../components/WaitingTicks';
 import { useBoard } from '../hooks/useBoard';
 import { useGroupId } from '../hooks/useGroupData';
 import { useSession } from '../hooks/useSession';
+import { useTaskSheet } from '../hooks/useTaskSheet';
 import { useTicking } from '../hooks/useTicking';
 import { useT } from '../i18n';
+import { doneToday } from '../lib/done-today';
 import { readTodayFilter, writeTodayFilter } from '../lib/storage';
 import { byDue, shown, type Filter } from '../lib/tasks';
 import type { Task } from '../lib/types';
@@ -23,6 +27,7 @@ export function TodayPage() {
   const me = useSession();
   const b = useBoard();
   const ticking = useTicking(b);
+  const taskSheet = useTaskSheet(b, ticking);
   const [filter, setFilter] = useState<Filter>(readTodayFilter);
   const state = queryState([b.query], !!b.board);
 
@@ -34,13 +39,20 @@ export function TodayPage() {
   const sections = SECTIONS.map((status) => [status, tasks.filter((task) => task.status === status)] as const);
   const noList = b.board && b.board.lists.filter((list) => !list.archived).length === 0;
   const empty = filter === 'mine' ? t.today.nothingMine : filter === 'open' ? t.today.nothingOpen : t.today.nothingDue;
+  const done = useMemo(
+    () => doneToday(b.board?.recent ?? [], b.pending, b.board?.tasks ?? [], b.today, filter, me.id),
+    [b.board, b.pending, b.today, filter, me.id],
+  );
+  // How far the day is: what counted as done against what is still due today or overdue
+  const ticked = done.filter((entry) => entry.kind === 'done').length;
+  const left = sections[0][1].length + sections[1][1].length;
 
   return (
     <>
       <div className="head-row">
         <h1>{t.today.title}</h1>
         {!noList && (
-          <Link className="button primary small" to={`/g/${gid}/tasks/new`}>
+          <Link className="button small" to={`/g/${gid}/tasks/new`}>
             <PlusIcon />
             {t.today.newTask}
           </Link>
@@ -55,6 +67,7 @@ export function TodayPage() {
             </p>
           ) : (
             <>
+              <QuickAdd b={b} />
               <div className="chips" role="group" aria-label={t.today.show}>
                 {(['mine', 'all', 'open'] as const).map((value) => (
                   <button key={value} type="button" className="chip" aria-pressed={filter === value} onClick={() => choose(value)}>
@@ -62,7 +75,15 @@ export function TodayPage() {
                   </button>
                 ))}
               </div>
-              {sections.every(([, items]) => items.length === 0) && <p className="empty">{empty}</p>}
+              {ticked > 0 && (
+                <p className="day-progress">
+                  <span>{left === 0 ? t.today.allDone : t.today.progress(ticked, ticked + left)}</span>
+                  <span className="bar" aria-hidden="true">
+                    <i style={{ '--share': `${Math.round((ticked / (ticked + left)) * 100)}%` } as CSSProperties} />
+                  </span>
+                </p>
+              )}
+              {sections.every(([, items]) => items.length === 0) && !(ticked > 0 && left === 0) && <p className="empty">{empty}</p>}
               {sections.map(([status, items]) =>
                 items.length === 0 ? null : (
                   <section key={status} aria-labelledby={`today-${status}`}>
@@ -71,16 +92,18 @@ export function TodayPage() {
                     </h2>
                     <ul className="list card">
                       {items.map((task: Task) => (
-                        <TaskRow key={task.id} task={task} gid={gid} me={me.id} today={b.today} members={b.members} onTick={ticking.toggle} />
+                        <TaskRow key={task.id} task={task} gid={gid} me={me.id} today={b.today} members={b.members} onTick={ticking.toggle} onOpen={taskSheet.open} />
                       ))}
                     </ul>
                   </section>
                 ),
               )}
+              <DoneToday entries={done} ticking={ticking} />
             </>
           )}
         </>
       )}
+      {taskSheet.sheet}
       <CreditSheet ticking={ticking} members={b.members} me={me.id} />
     </>
   );

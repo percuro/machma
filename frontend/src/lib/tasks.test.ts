@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RULE } from './recurrence';
 import { task } from '../test/tasks';
-import { byDue, currentTurn, effectiveAssignee, initials, onDay, tickLocally } from './tasks';
+import { byDue, currentTurn, effectiveAssignee, initials, listSection, matches, onDay, tickLocally } from './tasks';
 
 // Tuesday, 1 December 2026
 const TODAY = '2026-12-01';
@@ -76,4 +76,33 @@ describe('where a task stands', () => {
 
 it('makes two letters of a name', () => {
   expect([initials('Lena'), initials('Anna Berg'), initials(' émile '), initials('')]).toEqual(['LE', 'AB', 'ÉM', '?']);
+});
+
+describe('the parts of a list', () => {
+  it('puts overdue, today and soon together as due', () => {
+    for (const status of ['overdue', 'today', 'soon'] as const) expect(listSection(task({ status }))).toBe('due');
+  });
+
+  it('keeps later, some day and done apart', () => {
+    for (const status of ['later', 'someday', 'closed'] as const) expect(listSection(task({ status }))).toBe(status);
+  });
+});
+
+describe('searching', () => {
+  const bins = task({ title: 'Restmüll rausstellen', note: 'Tonne steht im Hof' });
+
+  it('finds words of the title and the note, in any order', () => {
+    expect(matches(bins, 'hof rest')).toBe(true);
+    expect(matches(bins, 'Tonne')).toBe(true);
+    expect(matches(bins, 'Biomüll')).toBe(false);
+  });
+
+  it('ignores case and accents', () => {
+    expect(matches(bins, 'RESTMULL')).toBe(true);
+    expect(matches(task({ title: 'Pflanzen gießen' }), 'giessen')).toBe(true);
+  });
+
+  it('finds nothing for an empty search', () => {
+    expect(matches(bins, '  ')).toBe(false);
+  });
 });

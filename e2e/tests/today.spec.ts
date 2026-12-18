@@ -65,7 +65,7 @@ test('postpone: only this time, a fixed series keeps its beat', async ({ page, r
   await more(page).getByRole('button', { name: 'Verschieben', exact: true }).click();
   await expect.poll(async () => (await boardTask(request, group.id, once.id)).due_on).toBe(later);
   await page.goto(`/g/${group.id}/today`);
-  await expect(page.getByRole('region', { name: /^Heute/ })).toBeHidden();
+  await expect(page.getByRole('region', { name: /^Heute \d+$/ })).toBeHidden();
   await expect(page.getByText('Vorhänge waschen')).toBeHidden();
 });
 

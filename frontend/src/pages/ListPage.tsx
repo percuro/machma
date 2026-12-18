@@ -11,14 +11,15 @@ import { useBoard } from '../hooks/useBoard';
 import { useGroupId } from '../hooks/useGroupData';
 import { useListActions } from '../hooks/useListActions';
 import { useSession } from '../hooks/useSession';
+import { useTaskSheet } from '../hooks/useTaskSheet';
 import { useTicking } from '../hooks/useTicking';
 import { useT } from '../i18n';
 import { errorText } from '../lib/api';
 import { newKey } from '../lib/ids';
-import { byDue } from '../lib/tasks';
+import { byDue, LIST_SECTIONS, listSection } from '../lib/tasks';
 import type { TaskList } from '../lib/types';
 
-/** One list: a line to add a task, and its tasks by date. */
+/** One list: a line to add a task, and its tasks in parts: due, later, some day, done. */
 export function ListPage() {
   const t = useT();
   const gid = useGroupId();
@@ -26,6 +27,7 @@ export function ListPage() {
   const listId = Number(useParams().listId);
   const b = useBoard();
   const ticking = useTicking(b);
+  const taskSheet = useTaskSheet(b, ticking);
   const { toast } = useFeedback();
   const { quickAdd } = useListActions();
   const [title, setTitle] = useState('');
@@ -45,6 +47,7 @@ export function ListPage() {
   if (!list) return <>{back}<p className="empty">{t.errors.list_not_found({})}</p></>;
 
   const tasks = b.board!.tasks.filter((task) => task.list_id === list.id).sort(byDue);
+  const parts = LIST_SECTIONS.map((section) => [section, tasks.filter((task) => listSection(task) === section)] as const);
   const add = (event: FormEvent) => {
     event.preventDefault();
     const text = title.trim();
@@ -108,12 +111,22 @@ export function ListPage() {
       {tasks.length === 0 ? (
         <p className="empty">{t.lists.empty}</p>
       ) : (
-        <ul className="list card mt-1">
-          {tasks.map((task) => (
-            <TaskRow key={task.id} task={task} gid={gid} me={me.id} today={b.today} members={b.members} onTick={ticking.toggle} />
-          ))}
-        </ul>
+        parts.map(([section, items]) =>
+          items.length === 0 ? null : (
+            <section key={section} aria-labelledby={`list-${section}`}>
+              <h2 className="label mt-1" id={`list-${section}`}>
+                {t.lists.section[section]} <span className="count">{items.length}</span>
+              </h2>
+              <ul className="list card">
+                {items.map((task) => (
+                  <TaskRow key={task.id} task={task} gid={gid} me={me.id} today={b.today} members={b.members} onTick={ticking.toggle} onOpen={taskSheet.open} />
+                ))}
+              </ul>
+            </section>
+          ),
+        )
       )}
+      {taskSheet.sheet}
       <CreditSheet ticking={ticking} members={b.members} me={me.id} />
       {editing && <EditList list={list} lists={b.board!.lists} onClose={() => setEditing(false)} />}
     </>

@@ -36,3 +36,23 @@ export function writeTodayFilter(value: 'mine' | 'all' | 'open'): void {
     // the choice lasts until the page is closed
   }
 }
+
+const QUICK_LIST_KEY = 'app:quick-list';
+
+/** The list the quick entry on "Today" last added to, per household. */
+export function readQuickList(groupId: number): number | null {
+  try {
+    const value = localStorage.getItem(`${QUICK_LIST_KEY}:${groupId}`);
+    return value ? Number(value) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeQuickList(groupId: number, listId: number): void {
+  try {
+    localStorage.setItem(`${QUICK_LIST_KEY}:${groupId}`, String(listId));
+  } catch {
+    // the first list is offered again next time
+  }
+}

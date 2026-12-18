@@ -101,6 +101,32 @@ export function shown(task: Task, filter: Filter, me: number): boolean {
 /** What a list still holds: due now or soon, and one-off tasks for some day. */
 export const isOpen = (task: Task) => task.status !== 'closed' && task.status !== 'later';
 
+/** The parts of a list, in the order they are shown. */
+export const LIST_SECTIONS = ['due', 'later', 'someday', 'closed'] as const;
+export type ListSection = (typeof LIST_SECTIONS)[number];
+
+/** Where a task stands in its list: due now or within days, later, for some day, or done. */
+export function listSection(task: Task): ListSection {
+  if (task.status === 'closed' || task.status === 'later' || task.status === 'someday') return task.status;
+  return 'due';
+}
+
+/** Lower case without accents, so "gieß" finds "Gießen" and "mull" finds "Müll". */
+const plain = (text: string) =>
+  text
+    .toLocaleLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss');
+
+/** Whether every word of the search is in the title or the note of the task. */
+export function matches(task: Pick<Task, 'title' | 'note'>, query: string): boolean {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  const text = plain(`${task.title} ${task.note ?? ''}`);
+  return words.every((word) => text.includes(word));
+}
+
 /** Two letters for the circle next to a name: "Lena" → "LE", "Anna Berg" → "AB". */
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);

@@ -47,7 +47,7 @@ test('the sheet says the rule in words and shows the next dates: the last day of
   for (const [index, day] of expected.entries()) await expect(preview(page).nth(index)).toContainText(dayMonth(day));
 
   await page.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.getByRole('link', { name: /Kontoauszug ablegen.*monatlich am Monatsletzten/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Kontoauszug ablegen.*monatlich am Monatsletzten/ })).toBeVisible();
   const board = await (await request.get(`/api/v1/groups/${group.id}/board`)).json();
   expect(board.tasks[0].due_on).toBe(expected[0]);
 });
@@ -65,7 +65,7 @@ test('the second Tuesday of the month, the same in the preview and on the server
   for (const [index, day] of expected.entries()) await expect(preview(page).nth(index)).toContainText(`Di ${dayMonth(day)}`);
 
   await page.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.getByRole('link', { name: /Vereinsabend/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Vereinsabend monatlich/ })).toBeVisible();
   const board = await (await request.get(`/api/v1/groups/${group.id}/board`)).json();
   expect(board.tasks[0].due_on).toBe(expected[0]);
 });

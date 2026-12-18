@@ -9,16 +9,16 @@ import { queryState } from '../components/queryState';
 import { RuleEditor } from '../components/RuleEditor';
 import { WhoEditor } from '../components/WhoEditor';
 import { boardKey, useBoard, usePutResult } from '../hooks/useBoard';
-import { useFormat } from '../hooks/useFormat';
+import { postponeDays, usePostpone } from '../hooks/usePostpone';
 import { groupKey, useGroupId } from '../hooks/useGroupData';
 import { useSession } from '../hooks/useSession';
 import { useTicking } from '../hooks/useTicking';
 import { useT } from '../i18n';
 import { apiFetch, errorText } from '../lib/api';
-import { addDays, weekdayIndex } from '../lib/dates';
+import { addDays } from '../lib/dates';
 import { newKey } from '../lib/ids';
-import { createBody, draftOf, freshDraft, missing, updateBody, type Draft } from '../lib/task-draft';
-import type { Board, Completion, Task, TaskResult } from '../lib/types';
+import { copyDraft, createBody, draftOf, freshDraft, missing, updateBody, type Draft } from '../lib/task-draft';
+import type { Board, Completion, Task } from '../lib/types';
 
 /** A task: written new, or changed, with what else can be done with it and what was done. */
 export function TaskPage() {
@@ -40,8 +40,11 @@ export function TaskPage() {
   if (taskId === undefined) {
     if (lists.length === 0) return <>{back}<h1>{t.task.newTitle}</h1><p className="empty">{t.today.firstList}</p></>;
     const wanted = Number(search.get('list'));
-    const listId = lists.some((list) => list.id === wanted) ? wanted : lists[0].id;
-    return <>{back}<TaskForm b={b} task={null} listId={listId} /></>;
+    // "Copy" in a task's sheet: a new task that starts as that one
+    const source = board.tasks.find((item) => item.id === Number(search.get('copy')));
+    const from = source && lists.some((list) => list.id === source.list_id) ? source.list_id : null;
+    const listId = from ?? (lists.some((list) => list.id === wanted) ? wanted : lists[0].id);
+    return <>{back}<TaskForm key={source?.id ?? 'new'} b={b} task={null} listId={listId} copyOf={source} /></>;
   }
   const task = board.tasks.find((item) => item.id === Number(taskId));
   if (!task) return <>{back}<p className="empty">{t.tasks.gone}</p></>;
@@ -63,7 +66,7 @@ function goBack(event: { preventDefault: () => void }) {
   }
 }
 
-function TaskForm({ b, task, listId }: { b: ReturnType<typeof useBoard>; task: Task | null; listId: number }) {
+function TaskForm({ b, task, listId, copyOf }: { b: ReturnType<typeof useBoard>; task: Task | null; listId: number; copyOf?: Task }) {
   const t = useT();
   const gid = useGroupId();
   const me = useSession();
@@ -71,7 +74,7 @@ function TaskForm({ b, task, listId }: { b: ReturnType<typeof useBoard>; task: T
   const queryClient = useQueryClient();
   const { toast } = useFeedback();
   const put = usePutResult();
-  const [draft, setDraft] = useState<Draft>(() => (task ? draftOf(task, b.today) : freshDraft(b.today, listId)));
+  const [draft, setDraft] = useState<Draft>(() => (task ? draftOf(task, b.today) : copyOf ? copyDraft(copyOf, b.today, listId) : freshDraft(b.today, listId)));
   const [problem, setProblem] = useState<string | null>(null);
   // Saving a new task twice after a lost answer still makes one
   const key = useRef(newKey());
@@ -113,6 +116,7 @@ function TaskForm({ b, task, listId }: { b: ReturnType<typeof useBoard>; task: T
   return (
     <>
       <h1>{task ? task.title : t.task.newTitle}</h1>
+      {copyOf && <p className="hint mt-0">{t.task.copyHint(copyOf.title)}</p>}
       <form className="form" onSubmit={submit} noValidate>
         <label className="field">
           <span>{t.task.what}</span>
@@ -152,35 +156,20 @@ function TaskForm({ b, task, listId }: { b: ReturnType<typeof useBoard>; task: T
   );
 }
 
-/** The next Saturday after today (a week on, if today is one). */
-const nextSaturday = (today: string) => addDays(today, ((5 - weekdayIndex(today) + 7) % 7) || 7);
-
 function MoreActions({ b, task }: { b: ReturnType<typeof useBoard>; task: Task }) {
   const t = useT();
   const f = t.task;
   const gid = useGroupId();
   const me = useSession();
   const navigate = useNavigate();
-  const format = useFormat();
   const queryClient = useQueryClient();
   const { confirm, toast } = useFeedback();
-  const put = usePutResult();
   const ticking = useTicking(b);
   const today = b.today;
   const [earlier, setEarlier] = useState(addDays(today, -1));
   const [postponeTo, setPostponeTo] = useState('');
 
-  const postpone = useMutation({
-    mutationFn: (day: string) =>
-      apiFetch<TaskResult>(`/v1/groups/${gid}/tasks/${task.id}/postpone`, {
-        method: 'POST',
-        body: JSON.stringify({ version: task.version, due_on: day }),
-      }),
-    onSuccess: (result) => {
-      put(gid, result);
-      toast(f.postponed(format.short(result.task.due_on ?? today)));
-    },
-  });
+  const postpone = usePostpone(task, today);
   const remove = useMutation({
     mutationFn: () => apiFetch<void>(`/v1/groups/${gid}/tasks/${task.id}`, { method: 'DELETE' }),
     onSuccess: () => {
@@ -236,13 +225,9 @@ function MoreActions({ b, task }: { b: ReturnType<typeof useBoard>; task: Task }
           </form>
           <h3 className="label mt-1">{f.postpone}</h3>
           <div className="chips" role="group" aria-label={f.postpone}>
-            {[
-              [f.tomorrow, addDays(today, 1)],
-              [f.inThreeDays, addDays(today, 3)],
-              [f.saturday, nextSaturday(today)],
-            ].map(([label, day]) => (
-              <button key={label} type="button" className="chip" disabled={postpone.isPending} onClick={() => postpone.mutate(day)}>
-                {label}
+            {postponeDays(today).map((choice) => (
+              <button key={choice.key} type="button" className="chip" disabled={postpone.isPending} onClick={() => postpone.mutate(choice.day)}>
+                {f[choice.key]}
               </button>
             ))}
           </div>

@@ -13,7 +13,8 @@ async function log(request: APIRequestContext, groupId: number): Promise<Complet
   return ((await response.json()) as { completions: Completion[] }).completions;
 }
 
-const section = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) });
+/** A part of a page by its label, which ends with how many it holds: "Heute 3" (not "Heute erledigt 1"). */
+const section = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name} \\d+$`) });
 const toast = (page: Page) => page.getByRole('status').filter({ has: page.getByRole('button') });
 
 test('ticking off, undo, and the turn passes on', async ({ page, request }) => {
@@ -27,7 +28,7 @@ test('ticking off, undo, and the turn passes on', async ({ page, request }) => {
 
   await page.goto(`/g/${group.id}/today`);
   const due = section(page, 'Heute');
-  await expect(due.getByRole('link', { name: /Bad putzen/ })).toContainText('ich');
+  await expect(due.getByRole('button', { name: /^Bad putzen.*jeden/ })).toContainText('ich');
   await due.getByRole('button', { name: 'Bad putzen erledigt' }).click();
   // Done: next week, so no longer today
   await expect(section(page, 'Heute')).toBeHidden();
@@ -74,7 +75,7 @@ test('a list: one line adds a task, the sheet makes one that repeats in turns', 
   await page.getByRole('link', { name: /Küche/ }).click();
   await page.getByLabel('Aufgabe hinzufügen').fill('Gewürzregal ausmisten');
   await page.getByLabel('Aufgabe hinzufügen').press('Enter');
-  await expect(page.getByRole('link', { name: /Gewürzregal ausmisten.*irgendwann/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Gewürzregal ausmisten.*irgendwann/ })).toBeVisible();
   await expect(page.getByLabel('Aufgabe hinzufügen')).toHaveValue('');
 
   await page.getByRole('link', { name: 'Aufgabe mit Wiederholung' }).click();
@@ -95,7 +96,7 @@ test('a list: one line adds a task, the sheet makes one that repeats in turns', 
   await page.getByRole('button', { name: 'Speichern' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Küche' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Kühlschrank auswischen.*2 Wochen nach Erledigung.*Emma ist dran/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Kühlschrank auswischen.*2 Wochen nach Erledigung.*Emma ist dran/ })).toBeVisible();
 });
 
 test('without a connection, ticks wait on the device, survive a reload and are sent once', async ({ page, request, context }) => {

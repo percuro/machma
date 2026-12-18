@@ -10,6 +10,13 @@ Two people are needed for some steps, or one person with a second device and a s
 2. **Light and dark:** switch the appearance of the phone. Both are readable; the top bar and the area around the notch follow.
 3. **Text size:** Settings → Display → Text Size to the largest step. Today, a list and the task sheet stay usable, nothing is cut off.
 
+## Every day
+
+1. **The line on Today:** type a task and press the Enter key of the phone's keyboard. It appears under Today as yours; the keyboard stays open for the next one. Type another, choose *Tomorrow* and *Anyone*: it appears under Soon.
+2. **The sheet of a task:** tap a task (not its round button). The sheet comes from the bottom and can be reached with the thumb; a link in the note opens in Safari, and the app is still there afterwards. *Tomorrow* moves the task and closes the sheet.
+3. **Done today:** tick two tasks. Both stand at the end of Today; the arrow takes one back, and it is due again where it was.
+4. **Search:** on Lists, type a part of a title without its umlaut ("mull" for "Müll"). The task is found, with its list.
+
 ## Notifications
 
 1. **Switch on:** Profile → Notifications → On this device, allow, then "Send test". The message arrives with the app closed.

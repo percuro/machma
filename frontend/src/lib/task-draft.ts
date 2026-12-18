@@ -91,6 +91,12 @@ export function draftOf(task: Task, today: string): Draft {
   };
 }
 
+/** A new task that starts as a copy of another: the same rule and people, and a date that is not past. */
+export function copyDraft(task: Task, today: string, listId: number): Draft {
+  const draft = draftOf(task, today);
+  return { ...draft, listId, dueOn: draft.dueOn && draft.dueOn < today ? today : draft.dueOn };
+}
+
 export function ruleOf(draft: Draft): Rule {
   if (draft.freq === 'once') return DEFAULT_RULE;
   const rule: Rule = { ...DEFAULT_RULE, freq: draft.freq, interval: draft.interval, base: draft.base };

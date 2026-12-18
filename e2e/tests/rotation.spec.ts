@@ -55,6 +55,6 @@ test('taking turns: the order, someone else doing it for themselves, and who lef
   expect((await request.patch(`/api/v1/groups/${group.id}/members/${samId}`, { data: { active: false } })).status()).toBe(200);
   expect((await turns(request, group.id, task.id)).assignee_id).toBe(emma);
   await page.goto(`/g/${group.id}/lists/${list.id}`);
-  await expect(page.getByRole('link', { name: /Bad putzen.*Emma ist dran/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Bad putzen.*Emma ist dran/ })).toBeVisible();
   await sam.context.close();
 });

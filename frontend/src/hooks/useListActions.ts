@@ -5,6 +5,17 @@ import type { TaskList, TaskResult } from '../lib/types';
 import { boardKey } from './useBoard';
 import { useGroupId } from './useGroupData';
 
+/** A task typed in one line. */
+export interface QuickTask {
+  listId: number;
+  title: string;
+  key: string;
+  /** The day it is due; none: some day */
+  dueOn?: string | null;
+  /** Whose it is; none: anyone's */
+  assigneeId?: number | null;
+}
+
 /** Changing lists, and adding a task in one line; the board follows. */
 export function useListActions() {
   const gid = useGroupId();
@@ -30,12 +41,18 @@ export function useListActions() {
     mutationFn: (list: TaskList) => apiFetch<void>(`${base}/lists/${list.id}`, { method: 'DELETE' }),
     onSuccess: reload,
   });
-  // A one-off task for some day; the key makes a second Enter after a lost answer harmless
+  // A one-off task: for some day and anyone, unless a day or a person is given. The key makes
+  // a second Enter after a lost answer harmless
   const quickAdd = useMutation({
-    mutationFn: ({ listId, title, key }: { listId: number; title: string; key: string }) =>
+    mutationFn: ({ listId, title, key, dueOn, assigneeId }: QuickTask) =>
       apiFetch<TaskResult['task']>(`${base}/tasks`, {
         method: 'POST',
-        body: json({ list_id: listId, title }),
+        body: json({
+          list_id: listId,
+          title,
+          ...(dueOn ? { due_on: dueOn } : {}),
+          ...(assigneeId ? { assign_mode: 'person', assignee_id: assigneeId } : {}),
+        }),
         headers: { 'Idempotency-Key': key },
       }),
     onSuccess: reload,
