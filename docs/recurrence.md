@@ -66,6 +66,10 @@ A task in turns keeps whose turn it is (`rotation_pos`, counted on in the order 
 | later | after that |
 | some day | none |
 
+## The week ahead
+
+The week in the app shows, for a task that repeats, also the dates after the one that is due. They are not stored anywhere: the app ticks its copy of the task off on each date in turn, on the device, with the same rules (`frontend/src/lib/week.ts`). An overdue task is taken as done today. A task counted from when it was done is taken as done on the day it is due. So the preview holds exactly as long as everything is done on its day by the person whose turn it is.
+
 ## Tests
 
 - `backend/tests/test_recurrence_cases.py` and `frontend/src/lib/recurrence.test.ts` run every case of the fixture. Its expected dates are worked out from a calendar by hand.

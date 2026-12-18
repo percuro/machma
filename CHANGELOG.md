@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-rc.5 (2026-12-18)
+
+- **The week:** next to Today, the next seven days, day by day: what is due, and for tasks that repeat also their later dates in that week, with whose turn it will be then ("Thursday: bins, Lena's turn"). The later dates are a preview, worked out as if everything were done on its day; they cannot be ticked. What comes every day stands on its next day only, unless it is in turns. It is worked out on the device, so it also shows without a connection.
+- **Suggestions to start with:** a household without a list, and every empty list, offers typical chores with their usual rhythm. What is chosen becomes ordinary tasks for anyone: daily ones start today, weekly ones are spread over the next days so they are not all due at once, rarer ones start in a week.
+- The sheet of a task is loaded on the first tap, which keeps the start of the app as small as before.
+- No migration; nothing changes for other apps.
+
 ## 0.1.0-rc.4 (2026-12-18)
 
 - **A line on Today:** type what needs doing, press Enter, and it is there, for today and for yourself. Once something is typed, chips offer tomorrow or some day, anyone instead of yourself, and the list (the one used last is offered again).

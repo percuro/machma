@@ -1,9 +1,12 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
+import { loadChunk } from '../app/lazy';
 import { CreditSheet } from '../components/CreditSheet';
 import { DoneToday } from '../components/DoneToday';
 import { PlusIcon } from '../components/Icons';
 import { queryState } from '../components/queryState';
+import { Loading } from '../components/Status';
+import { Tabs } from '../components/Tabs';
 import { QuickAdd } from '../components/QuickAdd';
 import { TaskRow } from '../components/TaskRow';
 import { WaitingTicks } from '../components/WaitingTicks';
@@ -19,6 +22,11 @@ import { byDue, shown, type Filter } from '../lib/tasks';
 import type { Task } from '../lib/types';
 
 const SECTIONS = ['overdue', 'today', 'soon'] as const;
+const VIEWS = ['today', 'week'] as const;
+
+// Looked at now and then: their own chunks, which the service worker keeps for offline use
+const WeekView = lazy(() => loadChunk(() => import('../components/WeekView')).then((m) => ({ default: m.WeekView })));
+const SuggestionSheet = lazy(() => loadChunk(() => import('../components/SuggestionSheet')).then((m) => ({ default: m.SuggestionSheet })));
 
 /** What is overdue, due today and soon: the place a household opens with. */
 export function TodayPage() {
@@ -29,6 +37,7 @@ export function TodayPage() {
   const ticking = useTicking(b);
   const taskSheet = useTaskSheet(b, ticking);
   const [filter, setFilter] = useState<Filter>(readTodayFilter);
+  const [suggesting, setSuggesting] = useState(false);
   const state = queryState([b.query], !!b.board);
 
   const choose = (value: Filter) => {
@@ -62,48 +71,76 @@ export function TodayPage() {
         <>
           <WaitingTicks b={b} />
           {noList ? (
-            <p className="empty">
-              <Link to={`/g/${gid}/lists`}>{t.today.firstList}</Link>
-            </p>
+            <section className="card start-card" aria-labelledby="start-with">
+              <h2 id="start-with" className="mt-0">{t.suggest.start}</h2>
+              <p>{t.suggest.startHint}</p>
+              <div className="button-row">
+                <button type="button" className="button primary" onClick={() => setSuggesting(true)}>
+                  {t.suggest.open}
+                </button>
+                <Link className="button" to={`/g/${gid}/lists`}>
+                  {t.suggest.ownList}
+                </Link>
+              </div>
+            </section>
           ) : (
             <>
               <QuickAdd b={b} />
-              <div className="chips" role="group" aria-label={t.today.show}>
-                {(['mine', 'all', 'open'] as const).map((value) => (
-                  <button key={value} type="button" className="chip" aria-pressed={filter === value} onClick={() => choose(value)}>
-                    {t.today[value]}
-                  </button>
-                ))}
-              </div>
-              {ticked > 0 && (
-                <p className="day-progress">
-                  <span>{left === 0 ? t.today.allDone : t.today.progress(ticked, ticked + left)}</span>
-                  <span className="bar" aria-hidden="true">
-                    <i style={{ '--share': `${Math.round((ticked / (ticked + left)) * 100)}%` } as CSSProperties} />
-                  </span>
-                </p>
-              )}
-              {sections.every(([, items]) => items.length === 0) && !(ticked > 0 && left === 0) && <p className="empty">{empty}</p>}
-              {sections.map(([status, items]) =>
-                items.length === 0 ? null : (
-                  <section key={status} aria-labelledby={`today-${status}`}>
-                    <h2 className="label mt-1" id={`today-${status}`}>
-                      {t.today[status]} <span className="count">{items.length}</span>
-                    </h2>
-                    <ul className="list card">
-                      {items.map((task: Task) => (
-                        <TaskRow key={task.id} task={task} gid={gid} me={me.id} today={b.today} members={b.members} onTick={ticking.toggle} onOpen={taskSheet.open} />
+              <Tabs id="today" tabs={VIEWS} labels={{ today: t.today.title, week: t.week.title }} label={t.week.view}>
+                {(view) => (
+                  <>
+                    <div className="chips" role="group" aria-label={t.today.show}>
+                      {(['mine', 'all', 'open'] as const).map((value) => (
+                        <button key={value} type="button" className="chip" aria-pressed={filter === value} onClick={() => choose(value)}>
+                          {t.today[value]}
+                        </button>
                       ))}
-                    </ul>
-                  </section>
-                ),
-              )}
-              <DoneToday entries={done} ticking={ticking} />
+                    </div>
+                    {view === 'week' ? (
+                      <Suspense fallback={<Loading />}>
+                        <WeekView b={b} filter={filter} ticking={ticking} onOpen={taskSheet.open} />
+                      </Suspense>
+                    ) : (
+                      <>
+                        {ticked > 0 && (
+                          <p className="day-progress">
+                            <span>{left === 0 ? t.today.allDone : t.today.progress(ticked, ticked + left)}</span>
+                            <span className="bar" aria-hidden="true">
+                              <i style={{ '--share': `${Math.round((ticked / (ticked + left)) * 100)}%` } as CSSProperties} />
+                            </span>
+                          </p>
+                        )}
+                        {sections.every(([, items]) => items.length === 0) && !(ticked > 0 && left === 0) && <p className="empty">{empty}</p>}
+                        {sections.map(([status, items]) =>
+                          items.length === 0 ? null : (
+                            <section key={status} aria-labelledby={`today-${status}`}>
+                              <h2 className="label mt-1" id={`today-${status}`}>
+                                {t.today[status]} <span className="count">{items.length}</span>
+                              </h2>
+                              <ul className="list card">
+                                {items.map((task: Task) => (
+                                  <TaskRow key={task.id} task={task} gid={gid} me={me.id} today={b.today} members={b.members} onTick={ticking.toggle} onOpen={taskSheet.open} />
+                                ))}
+                              </ul>
+                            </section>
+                          ),
+                        )}
+                        <DoneToday entries={done} ticking={ticking} />
+                      </>
+                    )}
+                  </>
+                )}
+              </Tabs>
             </>
           )}
         </>
       )}
       {taskSheet.sheet}
+      {suggesting && (
+        <Suspense fallback={null}>
+          <SuggestionSheet listId={null} today={b.today} onClose={() => setSuggesting(false)} />
+        </Suspense>
+      )}
       <CreditSheet ticking={ticking} members={b.members} me={me.id} />
     </>
   );

@@ -1,5 +1,6 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { loadChunk } from '../app/lazy';
 import { CreditSheet } from '../components/CreditSheet';
 import { useFeedback } from '../components/feedback-context';
 import { ChevronLeftIcon, PencilIcon, PlusIcon } from '../components/Icons';
@@ -19,6 +20,8 @@ import { newKey } from '../lib/ids';
 import { byDue, LIST_SECTIONS, listSection } from '../lib/tasks';
 import type { TaskList } from '../lib/types';
 
+const SuggestionSheet = lazy(() => loadChunk(() => import('../components/SuggestionSheet')).then((m) => ({ default: m.SuggestionSheet })));
+
 /** One list: a line to add a task, and its tasks in parts: due, later, some day, done. */
 export function ListPage() {
   const t = useT();
@@ -32,6 +35,7 @@ export function ListPage() {
   const { quickAdd } = useListActions();
   const [title, setTitle] = useState('');
   const [editing, setEditing] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   // One key per line typed: Enter pressed again after a lost answer adds it once
   const key = useRef(newKey());
   const state = queryState([b.query], !!b.board);
@@ -109,7 +113,16 @@ export function ListPage() {
         </>
       )}
       {tasks.length === 0 ? (
-        <p className="empty">{t.lists.empty}</p>
+        <>
+          <p className="empty">{t.lists.empty}</p>
+          {!list.archived && (
+            <p className="m-0">
+              <button type="button" className="button" onClick={() => setSuggesting(true)}>
+                {t.suggest.open}
+              </button>
+            </p>
+          )}
+        </>
       ) : (
         parts.map(([section, items]) =>
           items.length === 0 ? null : (
@@ -127,6 +140,11 @@ export function ListPage() {
         )
       )}
       {taskSheet.sheet}
+      {suggesting && (
+        <Suspense fallback={null}>
+          <SuggestionSheet listId={list.id} today={b.today} onClose={() => setSuggesting(false)} />
+        </Suspense>
+      )}
       <CreditSheet ticking={ticking} members={b.members} me={me.id} />
       {editing && <EditList list={list} lists={b.board!.lists} onClose={() => setEditing(false)} />}
     </>

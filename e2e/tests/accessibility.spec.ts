@@ -105,6 +105,22 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape');
     await expect(taskSheet).toBeHidden();
 
+    // The week, with a day that has nothing and the later dates of what repeats
+    await page.getByRole('tab', { name: 'Woche' }).click();
+    await expect(page.getByRole('region', { name: /^Morgen · / })).toBeVisible();
+    found.push(...(await axeViolations(page, 'the week')));
+
+    // The suggestions in an empty list, one chosen
+    const empty = await createList(request, group.id, 'Keller');
+    await page.goto(`/g/${group.id}/lists/${empty.id}`);
+    await heading(page);
+    await page.getByRole('button', { name: 'Vorschläge ansehen' }).click();
+    const suggestions = page.getByRole('dialog', { name: 'Vorschläge' });
+    await suggestions.getByRole('button', { name: /^Bad putzen/ }).click();
+    found.push(...(await axeViolations(page, 'the suggestions')));
+    await page.keyboard.press('Escape');
+    await expect(suggestions).toBeHidden();
+
     // What the search over all lists found
     await page.goto(`/g/${group.id}/lists`);
     await heading(page);

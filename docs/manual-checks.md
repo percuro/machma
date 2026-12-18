@@ -15,7 +15,8 @@ Two people are needed for some steps, or one person with a second device and a s
 1. **The line on Today:** type a task and press the Enter key of the phone's keyboard. It appears under Today as yours; the keyboard stays open for the next one. Type another, choose *Tomorrow* and *Anyone*: it appears under Soon.
 2. **The sheet of a task:** tap a task (not its round button). The sheet comes from the bottom and can be reached with the thumb; a link in the note opens in Safari, and the app is still there afterwards. *Tomorrow* moves the task and closes the sheet.
 3. **Done today:** tick two tasks. Both stand at the end of Today; the arrow takes one back, and it is due again where it was.
-4. **Search:** on Lists, type a part of a title without its umlaut ("mull" for "Müll"). The task is found, with its list.
+4. **The week:** on Today, choose *Week*. Seven days follow, each with its date; a task in turns names the right person on each of its days. Turn flight mode on and open the app again: the week is still there.
+5. **Search:** on Lists, type a part of a title without its umlaut ("mull" for "Müll"). The task is found, with its list.
 
 ## Notifications
 

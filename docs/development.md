@@ -96,6 +96,7 @@ What the specs in `e2e/tests/` cover:
 | Spec | What |
 |---|---|
 | `tasks`, `today` | ticking off, undo, skip, postpone, done on an earlier day, a list and the task's page, ticks made without a connection, two devices ticking the same task |
+| `week` | the week day by day with the later dates of what repeats, and the suggestions for a new household or an empty list |
 | `everyday` | the line on Today, the sheet a tap on a task opens, done today and taking it back, the parts of a list, the search, a copy of a task |
 | `recurrence` | the sheet says the rule in words, and its preview shows the dates the server then stores |
 | `rotation` | taking turns: the order, someone else doing it, a member who left |
