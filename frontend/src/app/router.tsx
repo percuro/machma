@@ -7,6 +7,7 @@ import { TodayPage } from '../pages/TodayPage';
 import { ListsPage } from '../pages/ListsPage';
 import { ListPage } from '../pages/ListPage';
 import { lazyPage } from './lazy';
+import { takeEntryMarks } from '../lib/entry';
 
 // The start, today and the lists are what people open most, so they are in the
 // main chunk. Every other page is its own chunk, loaded on first use; the service worker
@@ -24,6 +25,9 @@ const page = {
 
 // Pages without the app's frame: one-time links (token in the fragment) and registration
 const standalone = { HydrateFallback: Loading, errorElement: <PageFailed /> };
+
+// Before the router reads the address: the marks of the app that opened this one (lib/entry.ts)
+takeEntryMarks();
 
 export const router = createBrowserRouter([
   { path: '/invite', lazy: page.invite, ...standalone },

@@ -1,4 +1,4 @@
 # The version of the shared design language in this app (frontend/scripts/design-pull.sh)
 app=machma
-version=v3
-commit=890a664b00fa756ca99b66bfffab7fdd2ea9bc5a
+version=v5
+commit=6ecd122fd3a8bc0dc142bf6f6be64b11e633fe31

@@ -26,6 +26,7 @@ export const en: Messages = {
     name: 'Name',
   },
   nav: {
+    backHome: (name: string) => `Back to ${name}`,
     areas: 'Sections',
     skip: 'Skip to content',
     today: 'Today',

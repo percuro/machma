@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-rc.3 (2026-12-18)
+
+- **Fixed:** opened with `?via=provider` by someone already signed in, the start page stayed blank: taking the parameter off the address undid the start's redirect. The marks of another app now leave the address before the app starts.
+- **The way back to vorzimma:** with `VORZIMMA_URL` set, a tab that vorzimma opened (`from=home` in the address) shows *vorzimma* with an arrow before the word mark, a link to that address. It stays while the tab stays in machma, also through a login at the provider. Opened on its own, machma shows no such link, and the address of the link only ever comes from the setting. See [Opened from another app](docs/oidc.md#opened-from-another-app-viaprovider).
+- Design language v5.
+- No migration.
+
 ## 0.1.0-rc.2 (2026-12-17)
 
 - **Keys for other apps:** in the profile, a person creates a key that reads one household's day: what is due today or overdue, whose turn it is, and how much was done (`GET /api/v1/groups/{id}/today`, or tomorrow with `?date=`). It can do nothing else. vorzimma, the household's overview, shows its card *Tasks* with it. Revoking takes effect at once; creating and revoking appear in the security log. See [Keys for other apps](docs/api.md).
