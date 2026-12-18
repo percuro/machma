@@ -5,6 +5,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 from app.api.dependencies.clock import Clock, get_clock, get_group_today
 from app.api.dependencies.group import require_member
 from app.schemas.tasks import (
+    AbsenceRead,
+    AbsenceUpdate,
+    AbsenceWrite,
     BoardRead,
     CompletionRead,
     DistributionRead,
@@ -13,6 +16,7 @@ from app.schemas.tasks import (
     ListOrder,
     ListRead,
     ListUpdate,
+    PauseWrite,
     PostponeWrite,
     SkipWrite,
     TaskActionRead,
@@ -22,7 +26,7 @@ from app.schemas.tasks import (
     VersionWrite,
 )
 from app.schemas.today import Today
-from app.services import completion_service, notification_service, task_service, today_service
+from app.services import absence_service, completion_service, notification_service, task_service, today_service
 from app.services.access import GroupContext
 from app.services.idempotency import idempotency_key
 
@@ -155,6 +159,17 @@ def postpone(
     return completion_service.postpone(ctx, task_id, data, today)
 
 
+@router.post("/{group_id}/tasks/{task_id}/pause", response_model=TaskActionRead)
+def pause(
+    task_id: int,
+    data: PauseWrite,
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+):
+    """Pauses the task until a day (not overdue, no reminder), or ends the pause with null."""
+    return completion_service.pause(ctx, task_id, data, today)
+
+
 @router.post("/{group_id}/tasks/{task_id}/reopen", response_model=TaskActionRead)
 def reopen(
     task_id: int,
@@ -187,3 +202,26 @@ def distribution(
     """Who did what: an overview in the order of the household, not a ranking. ``user_id``
     narrows the entries (not the shares) to what counted for one person."""
     return completion_service.distribution(ctx, today, days, list_id, user_id)
+
+
+# --- Absences -----------------------------------------------------------------
+
+
+@router.post("/{group_id}/absences", response_model=AbsenceRead, status_code=status.HTTP_201_CREATED)
+def create_absence(
+    data: AbsenceWrite, ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)
+):
+    """Someone (user_id) or the whole household (null) is away from a day to a day: their tasks
+    rest, and in turns they are passed over. The board lists the absences."""
+    return absence_service.create(ctx, data, today)
+
+
+@router.patch("/{group_id}/absences/{absence_id}", response_model=AbsenceRead)
+def update_absence(absence_id: int, data: AbsenceUpdate, ctx: GroupContext = Depends(require_member)):
+    return absence_service.update(ctx, absence_id, data)
+
+
+@router.delete("/{group_id}/absences/{absence_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_absence(absence_id: int, ctx: GroupContext = Depends(require_member)):
+    """Deleting brings every task back as it would stand without the absence."""
+    absence_service.delete(ctx, absence_id)

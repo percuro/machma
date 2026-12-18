@@ -14,7 +14,7 @@
 import { ApiError, apiFetch, apiRequest } from './api';
 import { isErrorDetail } from './errors';
 import { createOutbox, queuedError, sendTimeout, type Queued, type SyncResult as OutboxResult } from './outbox';
-import { tickLocally } from './tasks';
+import { tickLocally, type Presence } from './tasks';
 import type { Board, Completion, Task, TaskResult } from './types';
 
 export interface TickAction {
@@ -92,7 +92,7 @@ export async function undoCompletion(groupId: number, completionId: number): Pro
 }
 
 /** The board as the person sees it: what the server last said, with the waiting ticks applied. */
-export function applyTicks(board: Board, waiting: QueuedTick[], active: ReadonlySet<number>, me: number, today: string): Board {
+export function applyTicks(board: Board, waiting: QueuedTick[], here: Presence, me: number): Board {
   let tasks = board.tasks;
   let changed = false;
   for (const queued of waiting) {
@@ -104,7 +104,7 @@ export function applyTicks(board: Board, waiting: QueuedTick[], active: Readonly
       if (task.id !== action.taskId || task.closed || task.version !== action.version) return task;
       try {
         changed = true;
-        return tickLocally(task, { kind: action.kind, on: action.on, doneBy: action.doneBy }, active, me, today);
+        return tickLocally(task, { kind: action.kind, on: action.on, doneBy: action.doneBy }, here, me);
       } catch {
         // A one-off task cannot be skipped: the server will say so
         return task;

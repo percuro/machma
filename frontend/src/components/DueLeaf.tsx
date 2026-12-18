@@ -10,7 +10,8 @@ import type { Task } from '../lib/types';
 export function DueLeaf({ task }: { task: Pick<Task, 'due_on' | 'status'> }) {
   const t = useT();
   const format = useFormat();
-  const state = task.status === 'soon' ? '' : task.status === 'closed' ? 'later' : task.status;
+  // Paused looks like later: the date it goes on to, without the weight of something due
+  const state = task.status === 'soon' ? '' : task.status === 'closed' || task.status === 'paused' ? 'later' : task.status;
   if (!task.due_on) {
     return (
       <span className="leaf someday" role="img" aria-label={t.tasks.noDate}>

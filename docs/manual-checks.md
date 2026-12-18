@@ -38,6 +38,13 @@ Two people are needed for some steps, or one person with a second device and a s
 2. **Taking turns:** a task in turns between you, the second person and Emma. Done by the one whose turn it is, the next one is named. Done by someone else for themselves, the turn stays.
 3. **Taking a place over:** create Emma's personal link and open it on a device that is not logged in. The page names Emma; after creating the account, her tasks and what was done for her are hers.
 
+## Pauses and absences
+
+1. **Pause:** open the sheet of a task due today and choose *1 week*. It leaves Today; *Show 1 paused task* brings it up, with the day it goes on. On its list it stands under *Paused*. *Go on now* in its sheet makes it due today again.
+2. **Someone away:** Household → Away: enter the second person from today for three days. Their own tasks rest; a task in turns that would be theirs names the next person, also in the week. On their phone Today says they are entered as away, and no reminder comes at their hour.
+3. **Everyone away:** enter the whole household for two days. Today says when it goes on; nothing is overdue. Delete the entry: everything stands exactly as before, the overdue task with the same number of days.
+4. **Without a connection:** with someone entered as away, flight mode on, tick a task in turns. The next date and the next person shown are the same as after catching up.
+
 ## VoiceOver
 
 Settings → Accessibility → VoiceOver on. Swipe right and left to move, double-tap to act. A step passes when everything can be reached by swiping, every control says what it is and its state, and nothing is read twice or without meaning.

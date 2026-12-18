@@ -29,7 +29,7 @@ export function WeekView({ b, filter, ticking, onOpen }: Props) {
   const me = useSession();
   const format = useFormat();
   const today = b.today;
-  const plan = useMemo(() => weekPlan(b.board?.tasks ?? [], today, b.active, me.id), [b.board, today, b.active, me.id]);
+  const plan = useMemo(() => weekPlan(b.board?.tasks ?? [], b.here, me.id), [b.board, b.here, me.id]);
   const show = (task: Task) => shown(task, filter, me.id);
   const overdue = plan.overdue.filter(show);
   const row = (task: Task) => (
@@ -58,7 +58,7 @@ export function WeekView({ b, filter, ticking, onOpen }: Props) {
               {name(entry.day, index)} <span className="count">{due.length + coming.length}</span>
             </h2>
             {due.length + coming.length === 0 ? (
-              <p className="free">{w.free}</p>
+              <p className="free">{b.here.absences.lastDay(null, entry.day) !== null ? w.away : w.free}</p>
             ) : (
               <ul className="list card">
                 {due.map(row)}

@@ -10,6 +10,7 @@ import { errorText } from '../lib/api';
 import type { Task } from '../lib/types';
 import { DueLeaf } from './DueLeaf';
 import { Note } from './Note';
+import { PauseControls } from './PauseControls';
 import { Sheet } from './Sheet';
 import { TaskMeta } from './TaskRow';
 
@@ -95,6 +96,7 @@ export function TaskSheet({ task, b, ticking, onClose }: { task: Task; b: BoardS
               {errorText(postpone.error)}
             </p>
           )}
+          {task.stored_due_on && <PauseControls task={task} today={today} onDone={onClose} />}
         </>
       )}
       <div className="button-row sheet-foot">

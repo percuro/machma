@@ -67,7 +67,7 @@ export function useTicking(b: ReturnType<typeof useBoard>) {
   const done = useCallback(
     (task: Task, doneBy: number | null = null, on?: string) => {
       const queued = b.tick(task, 'done', doneBy, on);
-      const credited = doneBy ?? creditFor(task, b.active, me.id);
+      const credited = doneBy ?? creditFor(task, b.here, me.id);
       const undoAction = { label: t.tasks.undo, onClick: () => undo(queued.id, queued.groupId) };
       if (credited === me.id) {
         toast(t.tasks.done, [undoAction]);

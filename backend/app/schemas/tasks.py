@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 Freq = Literal["once", "day", "week", "month", "year"]
 Base = Literal["fixed", "floating"]
 AssignMode = Literal["person", "rotation", "open"]
-Status = Literal["overdue", "today", "soon", "later", "someday", "closed"]
+Status = Literal["overdue", "today", "soon", "later", "paused", "someday", "closed"]
 
 
 # --- Lists --------------------------------------------------------------------
@@ -89,6 +89,14 @@ class TaskUpdate(BaseModel):
     next_user_id: int | None = None
 
 
+class RestRead(BaseModel):
+    """The task rests today: the first day it goes on, and why (its own pause, the household
+    is away, or everyone it waits for is away)."""
+
+    back_on: date
+    why: Literal["task", "household", "away"]
+
+
 class TaskRead(BaseModel):
     id: int
     list_id: int
@@ -96,8 +104,16 @@ class TaskRead(BaseModel):
     note: str | None
     rule: RuleRead
     anchor_on: date
+    # The dates as shown: moved past the days the task rests on (pauses, absences)
     series_due: date | None
     due_on: date | None
+    # The dates as kept, which a pause never changes; the web app ticks off from these
+    stored_series_due: date | None
+    stored_due_on: date | None
+    # Paused by someone: the first day it goes on
+    resume_on: date | None
+    # Set while the task rests today (status "paused")
+    rest: RestRead | None
     last_done_on: date | None
     closed: bool
     assign_mode: AssignMode
@@ -135,8 +151,37 @@ class PostponeWrite(BaseModel):
     due_on: date
 
 
+class PauseWrite(BaseModel):
+    version: int
+    # The first day the task goes on; null ends the pause
+    resume_on: date | None
+
+
 class VersionWrite(BaseModel):
     version: int
+
+
+# --- Absences -----------------------------------------------------------------
+
+
+class AbsenceWrite(BaseModel):
+    # Who is away; null: the whole household
+    user_id: int | None = None
+    # Both days included
+    from_on: date
+    to_on: date
+
+
+class AbsenceUpdate(BaseModel):
+    from_on: date | None = None
+    to_on: date | None = None
+
+
+class AbsenceRead(BaseModel):
+    id: int
+    user_id: int | None
+    from_on: date
+    to_on: date
 
 
 class CompletionRead(BaseModel):
@@ -165,6 +210,8 @@ class BoardRead(BaseModel):
     tasks: list[TaskRead]
     # The latest entries of the log, newest first
     recent: list[CompletionRead]
+    # Who is away when (user_id null: the household); what the dates of the tasks were moved by
+    absences: list[AbsenceRead]
 
 
 class ShareRead(BaseModel):

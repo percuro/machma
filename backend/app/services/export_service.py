@@ -3,10 +3,11 @@
 from sqlalchemy import select
 
 from app import __version__
+from app.models.absence import Absence
 from app.models.task import Completion, Task, TaskList
 from app.services.access import GroupContext
 from app.services.auth_service import utcnow
-from app.services.task_service import completion_read, list_read
+from app.services.task_service import absence_read, completion_read, list_read
 
 EXPORT_FORMAT = "household-export/1"
 
@@ -50,6 +51,13 @@ def household(ctx: GroupContext) -> dict:
             "tasks": [
                 _task(task) for task in ctx.db.scalars(select(Task).where(Task.group_id == group.id).order_by(Task.id))
             ],
+            # Who is away when (user_id null: the whole household)
+            "absences": [
+                absence_read(absence)
+                for absence in ctx.db.scalars(
+                    select(Absence).where(Absence.group_id == group.id).order_by(Absence.from_on, Absence.id)
+                )
+            ],
             "completions": [
                 completion_read(completion)
                 for completion in ctx.db.scalars(
@@ -81,6 +89,8 @@ def _task(task: Task) -> dict:
         "due_on": task.due_on,
         "last_done_on": task.last_done_on,
         "closed_at": task.closed_at,
+        # Paused until this day; the dates above are as kept, not moved by pauses or absences
+        "resume_on": task.resume_on,
         "assign_mode": task.assign_mode,
         "assignee_id": task.assignee_id,
         "rotation": [row.user_id for row in task.rotation],

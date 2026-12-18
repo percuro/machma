@@ -1,3 +1,4 @@
+import type { Rest } from './pauses';
 import type { DueStatus, Rule } from './recurrence';
 
 export interface GroupBrief {
@@ -223,6 +224,14 @@ export interface OwnSecurityEventPage {
 
 export type AssignMode = 'person' | 'rotation' | 'open';
 
+/** Days someone is away, both included; user_id null: the whole household */
+export interface Absence {
+  id: number;
+  user_id: number | null;
+  from_on: string;
+  to_on: string;
+}
+
 export interface TaskList {
   id: number;
   name: string;
@@ -240,8 +249,15 @@ export interface Task {
   anchor_on: string;
   /** The next regular date of the series; due_on differs after postponing */
   series_due: string | null;
-  /** The date shown; null: some day */
+  /** The date shown, moved past pauses and absences; null: some day */
   due_on: string | null;
+  /** Both dates as the server keeps them, which a pause never changes (lib/pauses.ts) */
+  stored_series_due: string | null;
+  stored_due_on: string | null;
+  /** Paused by someone: the first day it goes on */
+  resume_on: string | null;
+  /** While the task rests today (status "paused"): the day it goes on, and why */
+  rest: Rest | null;
   last_done_on: string | null;
   closed: boolean;
   assign_mode: AssignMode;
@@ -282,6 +298,8 @@ export interface Board {
   tasks: Task[];
   /** The latest entries of the log, newest first */
   recent: Completion[];
+  /** Who is away when; the dates of the tasks are moved by these */
+  absences: Absence[];
 }
 
 export interface Distribution {

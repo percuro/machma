@@ -8,7 +8,8 @@ import { addDays, addMonths, daysBetween, lastDay, makeDay, weekdayIndex, weekSt
 
 export type Freq = 'once' | 'day' | 'week' | 'month' | 'year';
 export type Base = 'fixed' | 'floating';
-export type DueStatus = 'overdue' | 'today' | 'soon' | 'later' | 'someday' | 'closed';
+/** "paused" comes from lib/pauses.ts: dueStatus() itself never says it */
+export type DueStatus = 'overdue' | 'today' | 'soon' | 'later' | 'paused' | 'someday' | 'closed';
 
 export const LAST = -1;
 export const SOON_DAYS = 6;

@@ -132,6 +132,42 @@ class DigestTest(DigestMixin, unittest.TestCase):
         self.assertEqual(message["body"], "Rasen")
         self.assertEqual(self.digests(self.sam_device), [])
 
+    def test_paused_tasks_and_people_who_are_away(self):
+        paused = self.task("Rasen", assign_mode="person", assignee_id=self.alex_id)
+        self.alex.post(
+            f"{self.base}/tasks/{paused['id']}/pause", json={"version": paused["version"], "resume_on": "2026-11-26"}
+        )
+        self.task("Bad putzen", assign_mode="person", assignee_id=self.sam_id)
+        self.task("Müll", assign_mode="rotation", rotation=[self.sam_id, self.alex_id])
+        self.task("Blumen", assign_mode="open")
+        self.subscribe(self.sam, self.sam_device)
+        # Sam is away today and tomorrow: nothing for Sam, and Sam's turn is Alex's for now
+        away = self.alex.post(
+            f"{self.base}/absences", json={"user_id": self.sam_id, "from_on": "2026-11-24", "to_on": "2026-11-25"}
+        )
+        self.assertEqual(away.status_code, 201, away.text)
+        self.remind(utc(2026, 11, 24, 6, 0))
+        [alex] = self.digests(self.alex_device)
+        self.assertEqual(alex["body"], "Blumen und Müll")
+        self.assertEqual(self.digests(self.sam_device), [])
+        # Thursday: Sam is back and the pause is over; what rested is due, not overdue
+        self.stub.sent.clear()
+        self.remind(utc(2026, 11, 26, 6, 0))
+        [alex] = self.digests(self.alex_device)
+        self.assertEqual(alex["body"], "Blumen und Rasen · 1 überfällig")
+        [sam] = self.digests(self.sam_device)
+        self.assertEqual(sam["body"], "Blumen, Müll und Bad putzen · 2 überfällig")
+
+    def test_the_household_away_nobody_is_reminded(self):
+        self.task("Bad putzen", assign_mode="person", assignee_id=self.alex_id)
+        self.task("Blumen", assign_mode="open")
+        self.alex.post(f"{self.base}/absences", json={"from_on": "2026-11-24", "to_on": "2026-11-25"})
+        self.assertEqual(self.remind(utc(2026, 11, 24, 6, 0)), [])
+        self.assertEqual(self.remind(utc(2026, 11, 25, 6, 0)), [])
+        self.remind(utc(2026, 11, 26, 6, 0))
+        [alex] = self.digests(self.alex_device)
+        self.assertEqual(alex["body"], "Bad putzen und Blumen")
+
     def test_archived_lists_and_closed_tasks_are_left_out(self):
         task = self.task("Erledigt", assign_mode="open")
         self.alex.post(f"{self.base}/tasks/{task['id']}/done", json={"version": task["version"]})

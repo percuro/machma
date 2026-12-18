@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-rc.6 (2026-12-18)
+
+- **Pause a task:** from its sheet, for a week, two weeks, a month or until a day of one's choice. While it rests it is not overdue and reminds nobody; it stands in a part of its own (*Paused*), and goes on by itself on the day chosen, without anything to catch up on. *Go on now* ends the pause.
+- **Away:** on the page of the household, a person or the whole household is entered as away from a day to a day. Someone away is passed over where a task goes in turns, and their own tasks rest; with the household away, everything rests. Today says so, the week shows the days as free, and the daily reminder stays silent for whoever is away.
+- **Nothing is written into the tasks.** Pauses and absences are only taken into account when the dates are shown. Deleting an absence, or ending a pause, puts everything back where it was. What is ticked off before or during an absence counts for the date it was due.
+- The rules exist twice as before, on the server and on the device, against one list of cases worked out by hand (`backend/tests/fixtures/pause_cases.json`); a tick made without a connection gives the same next date and the same turn.
+- The export of a household contains its absences.
+- The sheets for a new list and for editing one, and the page that sets an instance up, are loaded when first opened, which keeps the start of the app as small as before.
+- **Migration 0003** adds the table `absences` and the column `tasks.resume_on`; nothing existing is changed. A board kept for offline use by an older version is read as before.
+- Nothing changes for other apps: the day read with a key (`/today`) has the same shape, and leaves out what rests.
+
 ## 0.1.0-rc.5 (2026-12-18)
 
 - **The week:** next to Today, the next seven days, day by day: what is due, and for tasks that repeat also their later dates in that week, with whose turn it will be then ("Thursday: bins, Lena's turn"). The later dates are a preview, worked out as if everything were done on its day; they cannot be ticked. What comes every day stands on its next day only, unless it is in turns. It is worked out on the device, so it also shows without a connection.

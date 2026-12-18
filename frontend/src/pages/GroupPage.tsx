@@ -8,6 +8,7 @@ import { ME_KEY } from '../hooks/useMe';
 import { useSession } from '../hooks/useSession';
 import { useFormat } from '../hooks/useFormat';
 import { useT } from '../i18n';
+import { AwaySection } from '../components/AwaySection';
 import { useFeedback } from '../components/feedback-context';
 import { queryState } from '../components/queryState';
 import { LinkBox } from '../components/LinkBox';
@@ -23,6 +24,7 @@ export function GroupPage() {
     <>
       <h1>{data.name}</h1>
       <Members />
+      <AwaySection />
       {isAdmin && <Invite />}
       {isAdmin && <GroupSettings group={data} />}
       <Data groupId={data.id} />

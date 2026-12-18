@@ -4,7 +4,7 @@
  * task were done on its day, by the person whose turn it is; they are a preview, not a promise.
  */
 import { addDays } from './dates';
-import { byDue, tickLocally } from './tasks';
+import { byDue, tickLocally, type Presence } from './tasks';
 import type { Task } from './types';
 
 export interface PlanDay {
@@ -30,7 +30,8 @@ const MAX_PER_TASK = 14;
 const everyDay = (task: Task) => task.rule.freq === 'day' && task.rule.interval === 1 && task.assign_mode !== 'rotation';
 
 /** The task as it will stand on its further dates up to ``until``, each done on its day. */
-export function comingDates(task: Task, today: string, until: string, active: ReadonlySet<number>, me: number): Task[] {
+export function comingDates(task: Task, until: string, here: Presence, me: number): Task[] {
+  const today = here.today;
   if (task.rule.freq === 'once' || task.closed || !task.due_on) return [];
   const coming: Task[] = [];
   let state = task;
@@ -39,7 +40,7 @@ export function comingDates(task: Task, today: string, until: string, active: Re
     let next: Task;
     try {
       // Overdue cannot be done in the past: it is done today, and the series goes on from there
-      next = tickLocally(state, { kind: 'done', on: due < today ? today : due, doneBy: null }, active, me, today);
+      next = tickLocally(state, { kind: 'done', on: due < today ? today : due, doneBy: null }, here, me);
     } catch {
       break;
     }
@@ -50,7 +51,8 @@ export function comingDates(task: Task, today: string, until: string, active: Re
   return coming;
 }
 
-export function weekPlan(tasks: Task[], today: string, active: ReadonlySet<number>, me: number, length = 7): WeekPlan {
+export function weekPlan(tasks: Task[], here: Presence, me: number, length = 7): WeekPlan {
+  const today = here.today;
   const until = addDays(today, length - 1);
   const open = tasks.filter((task) => !task.closed && task.due_on);
   const days: PlanDay[] = Array.from({ length }, (_, index) => ({ day: addDays(today, index), due: [], coming: [] }));
@@ -58,11 +60,12 @@ export function weekPlan(tasks: Task[], today: string, active: ReadonlySet<numbe
   for (const task of open) {
     byDay.get(task.due_on!)?.due.push(task);
     if (everyDay(task)) continue;
-    for (const later of comingDates(task, today, until, active, me)) byDay.get(later.due_on!)?.coming.push(later);
+    for (const later of comingDates(task, until, here, me)) byDay.get(later.due_on!)?.coming.push(later);
   }
   for (const entry of days) {
     entry.due.sort(byDue);
     entry.coming.sort(byDue);
   }
-  return { overdue: open.filter((task) => task.due_on! < today).sort(byDue), days };
+  // What was late before a rest waits with it: not overdue while it is paused
+  return { overdue: open.filter((task) => task.due_on! < today && task.status !== 'paused').sort(byDue), days };
 }

@@ -186,6 +186,26 @@ section > .label.mt-1:first-child { margin-top: var(--space-5); }
 }
 .dialog .button-row.sheet-foot.stick .button.primary { flex: 2; }
 
+/* Pauses and absences: why a task rests, the notice on Today, the entries of who is away */
+.meta .resting { color: var(--muted); font-style: italic; }
+.rest-line { margin: var(--space-2) 0; font-size: var(--text-sm); }
+.dialog .repeat-row .rest-line { margin: 0; align-self: center; }
+p.notice.away-notice { display: block; margin: var(--space-3) 0 0; }
+.paused-part { margin-top: var(--space-5); }
+.paused-part > .button { margin: 0; }
+.paused-part > .list { margin-top: var(--space-2); }
+.repeat-row.ends { align-items: flex-end; }
+.away-entry .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.away-entry .actions .button { margin: 0; }
+.away-entry { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; }
+.away-entry .main { flex: 1 1 10rem; min-width: 0; display: flex; flex-direction: column; }
+.away-entry .title { font-weight: 600; }
+.away-entry .meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); font-size: var(--text-sm); color: var(--muted); }
+.away-form { margin-top: var(--space-4); }
+/* Two dates side by side only where both fit */
+.away-form .repeat-row { flex-wrap: wrap; }
+.away-form .repeat-row .field { flex: 1 1 9rem; }
+
 /* The search over all lists */
 .search-field { margin-bottom: var(--space-4); }
 

@@ -1,4 +1,4 @@
-"""Ticking a task off, skipping, postponing, opening a one-off task again, and undo.
+"""Ticking a task off, skipping, postponing, pausing, opening a one-off task again, and undo.
 
 Every action needs the version of the task it was made on. If someone else acted on the task
 in between, the answer is 409 changed_elsewhere with the latest entry of the log: when that
@@ -7,8 +7,13 @@ instead of counting it twice (frontend/src/lib/task-outbox.ts).
 
 Undo restores the task exactly as it was and deletes the entry. It is only possible for the
 latest entry of a task, and only while nothing else changed the task since.
+
+A pause is one date on the task (``resume_on``); the dates of the series stay as they are, so
+ending the pause brings the task back as it was. A tick takes rests into account that are
+over on the day it was done (app.services.pauses.Absences.counted).
 """
 
+from dataclasses import replace
 from datetime import date, timedelta
 
 from fastapi import status
@@ -17,24 +22,30 @@ from sqlalchemy import func, select
 from app.errors import AppError
 from app.models.group import Membership
 from app.models.task import ASSIGN_ROTATION, KIND_DONE, KIND_SKIPPED, Completion, Task
-from app.schemas.tasks import DoneWrite, PostponeWrite, SkipWrite
-from app.services import idempotency, recurrence
+from app.schemas.tasks import DoneWrite, PauseWrite, PostponeWrite, SkipWrite
+from app.services import audit_service, idempotency, recurrence, task_service
 from app.services.access import GroupContext
 from app.services.auth_service import utcnow
 from app.services.recurrence import Action, RuleError
 from app.services.task_service import (
+    Presence,
+    assignee_now,
     changed_elsewhere,
     completion_read,
-    current_turn,
     effective_assignee,
     get_task,
     rule_of,
+    shown_of,
     state_of,
     task_read,
+    turn_now,
+    waits_of,
 )
 
 # How far back a task can be ticked off ("I did it on Saturday")
 DONE_ON_DAYS_BACK = 14
+# How far ahead a task can be paused
+PAUSE_DAYS_AHEAD = 731
 HISTORY = 100
 
 
@@ -62,9 +73,8 @@ def _check_version(ctx: GroupContext, task: Task, version: int) -> None:
 
 
 def _result(ctx: GroupContext, task_id: int, today: date, completion: Completion | None) -> dict:
-    active = ctx.member_ids(active_only=True)
     return {
-        "task": task_read(get_task(ctx, task_id), today, active),
+        "task": task_read(get_task(ctx, task_id), task_service.presence(ctx, today)),
         "completion": completion_read(completion) if completion else None,
     }
 
@@ -84,14 +94,15 @@ def _earlier(ctx: GroupContext, key: str | None, today: date) -> dict | None:
     return _result(ctx, completion.task_id, today, completion)
 
 
-def _log(ctx: GroupContext, task: Task, kind: str, on: date, done_by: int | None) -> Completion:
+def _log(ctx: GroupContext, task: Task, kind: str, on: date, done_by: int | None, here: Presence) -> Completion:
     completion = Completion(
         group_id=ctx.group.id,
         task_id=task.id,
         list_id=task.list_id,
         task_title=task.title,
         kind=kind,
-        occurrence=task.due_on,
+        # The date as it was shown, after pauses and absences
+        occurrence=shown_of(task, here).due_on,
         done_on=on,
         done_at=utcnow(),
         done_by=done_by,
@@ -141,20 +152,21 @@ def done(ctx: GroupContext, task_id: int, data: DoneWrite, today: date, key: str
             "A task can be ticked off for today or up to 14 days back",
             days=DONE_ON_DAYS_BACK,
         )
-    active = ctx.member_ids(active_only=True)
-    done_by = data.done_by or effective_assignee(task, active) or ctx.user.id
+    here = task_service.presence(ctx, today)
+    active = here.active
+    done_by = data.done_by or assignee_now(task, here) or ctx.user.id
     if done_by not in active:
         raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_a_member", "Person is not a member of the group")
-    turn = current_turn(task, active)
+    turn = turn_now(task, here)
     # The turn passes on only when the person whose turn it was gets the credit
     rotate = turn is not None and done_by == turn.user_id
-    state = state_of(task)
+    rule = rule_of(task)
+    state = here.absences.counted(waits_of(task, active), rule, task.anchor_on, state_of(task), on)
     if rotate:
-        state = recurrence.State(
-            state.series_due, state.due_on, state.last_done_on, rotation_pos=turn.index, closed=state.closed
-        )
-    after = recurrence.advance(state, rule_of(task), task.anchor_on, Action("done", on, rotate))
-    completion = _log(ctx, task, KIND_DONE, on, done_by)
+        # Whoever was passed over because they are away has lost this turn
+        state = replace(state, rotation_pos=turn.index)
+    after = recurrence.advance(state, rule, task.anchor_on, Action("done", on, rotate))
+    completion = _log(ctx, task, KIND_DONE, on, done_by, here)
     _apply(task, after, active)
     return _commit(ctx, key, task, completion, today)
 
@@ -165,12 +177,15 @@ def skip(ctx: GroupContext, task_id: int, data: SkipWrite, today: date, key: str
         return earlier
     task = get_task(ctx, task_id)
     _check_version(ctx, task, data.version)
+    here = task_service.presence(ctx, today)
+    rule = rule_of(task)
+    state = here.absences.counted(waits_of(task, here.active), rule, task.anchor_on, state_of(task), today)
     try:
-        after = recurrence.advance(state_of(task), rule_of(task), task.anchor_on, Action("skip", today))
+        after = recurrence.advance(state, rule, task.anchor_on, Action("skip", today))
     except RuleError as error:
         raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, error.code, "A one-off task cannot be skipped") from None
-    completion = _log(ctx, task, KIND_SKIPPED, today, None)
-    _apply(task, after, ctx.member_ids(active_only=True))
+    completion = _log(ctx, task, KIND_SKIPPED, today, None, here)
+    _apply(task, after, here.active)
     return _commit(ctx, key, task, completion, today)
 
 
@@ -185,6 +200,32 @@ def postpone(ctx: GroupContext, task_id: int, data: PostponeWrite, today: date) 
     task.due_on = data.due_on
     task.version += 1
     ctx.db.commit()
+    return _result(ctx, task.id, today, None)
+
+
+def pause(ctx: GroupContext, task_id: int, data: PauseWrite, today: date) -> dict:
+    """Let the task rest until ``resume_on``, or (None) end the pause. Its dates stay untouched."""
+    task = get_task(ctx, task_id)
+    _check_version(ctx, task, data.version)
+    if data.resume_on is not None:
+        if task.closed_at is not None:
+            raise AppError(status.HTTP_409_CONFLICT, "task_closed", "This task is done already")
+        if task.due_on is None:
+            raise AppError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "pause_no_date", "A task without a date has nothing to pause"
+            )
+        if not today < data.resume_on <= today + timedelta(days=PAUSE_DAYS_AHEAD):
+            raise AppError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "pause_out_of_range",
+                "Pick a day after today, at most two years ahead",
+                days=PAUSE_DAYS_AHEAD,
+            )
+    if data.resume_on != task.resume_on:
+        audit_service.record(ctx, "task", task.id, "update", {"resume_on": [task.resume_on, data.resume_on]})
+        task.resume_on = data.resume_on
+        task.version += 1
+        ctx.db.commit()
     return _result(ctx, task.id, today, None)
 
 

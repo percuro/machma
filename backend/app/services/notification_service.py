@@ -24,7 +24,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from fastapi import BackgroundTasks
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.config import get_default_timezone_name, get_push_settings, get_zone
 from app.db.database import SessionLocal
@@ -33,10 +33,10 @@ from app.models.push import PushSubscription, SentNotification
 from app.models.task import Task, TaskList
 from app.models.user import User, UserSession
 from app.schemas.notifications import NotifySettings
-from app.services import push
+from app.services import push, task_service
 from app.services.mail_texts import pick_locale
 from app.services.push import Message, Target
-from app.services.task_service import GIVEN_PERSON, GIVEN_TURN
+from app.services.task_service import GIVEN_PERSON, GIVEN_TURN, Presence
 
 logger = logging.getLogger(__name__)
 
@@ -237,6 +237,20 @@ def _members(db: Session, user_ids: list[int]) -> dict[int, list[tuple[Membershi
     return found
 
 
+def _due_for(tasks: list[Task], here: Presence, user_id: int, with_open: bool) -> list[tuple[str, date]]:
+    """What is due for one person on the day of ``here``: title and the date as shown. A task
+    that rests that day (paused, or its people are away) is left out."""
+    found = []
+    for task in tasks:
+        due_on = task_service.shown_of(task, here).due_on
+        if due_on is None or due_on > here.today or task_service.resting(task, here):
+            continue
+        assignee = task_service.assignee_now(task, here)
+        if assignee == user_id or (assignee is None and with_open):
+            found.append((task.title, due_on))
+    return found
+
+
 def _group_digests(
     db: Session,
     group: Group,
@@ -259,8 +273,8 @@ def _group_digests(
     active = set(
         db.scalars(select(Membership.user_id).where(Membership.group_id == group.id, Membership.active.is_(True)))
     )
-    tasks = db.execute(
-        select(Task.title, Task.due_on, Task.assignee_id)
+    tasks = db.scalars(
+        select(Task)
         .join(TaskList, TaskList.id == Task.list_id)
         .where(
             Task.group_id == group.id,
@@ -269,18 +283,20 @@ def _group_digests(
             Task.due_on <= max(day for _user, _open, day in wanted),
             TaskList.archived_at.is_(None),
         )
-        .order_by(Task.due_on, Task.title, Task.id)
+        .options(selectinload(Task.rotation))
+        .order_by(Task.title, Task.id)
     ).all()
+    # The household as it is on each day asked for: who is away, what rests
+    days = {day: task_service.presence_of(db, group.id, active, day) for _user, _open, day in wanted}
     items: list[tuple[Target, Message]] = []
     for user, with_open, day in wanted:
+        # Who is away that day is left in peace, also about what anyone could do
+        if days[day].absences.is_away(user.id, day):
+            continue
         # Marked first: the digest is what was due at its hour, also when that was nothing
         if not _claim(db, user.id, f"digest:{day.isoformat()}", group.id, now):
             continue
-        mine = [
-            (title, due_on)
-            for title, due_on, assignee_id in tasks
-            if due_on <= day and (assignee_id == user.id if assignee_id in active else with_open)
-        ]
+        mine = sorted(_due_for(tasks, days[day], user.id, with_open), key=lambda found: found[1])
         if not mine:
             continue
         overdue = [title for title, due_on in mine if due_on < day]

@@ -78,6 +78,8 @@ class Task(Base):
     last_done_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     # A one-off task that is done
     closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Paused: the first day it goes on. The dates above stay as they are (app.services.pauses)
+    resume_on: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     # Who does it: one person, in turns (task_rotation, rotation_pos) or anyone
     assign_mode: Mapped[str] = mapped_column(String(8), nullable=False, default=ASSIGN_OPEN)

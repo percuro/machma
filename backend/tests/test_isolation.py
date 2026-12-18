@@ -33,9 +33,12 @@ ROUTES = {
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/done"): (404, {"version": 2}),
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/skip"): (404, {"version": 2}),
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/postpone"): (404, {"version": 2, "due_on": "2030-01-01"}),
+    ("POST", "/v1/groups/{group_id}/tasks/{task_id}/pause"): (404, {"version": 2, "resume_on": "2030-01-01"}),
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/reopen"): (404, {"version": 2}),
     ("GET", "/v1/groups/{group_id}/tasks/{task_id}/history"): (404, None),
     ("POST", "/v1/groups/{group_id}/completions/{completion_id}/undo"): (404, None),
+    ("PATCH", "/v1/groups/{group_id}/absences/{absence_id}"): (404, {"to_on": "2030-01-01"}),
+    ("DELETE", "/v1/groups/{group_id}/absences/{absence_id}"): (404, None),
     ("DELETE", "/v1/account/sessions/{session_id}"): (404, None),
     ("DELETE", "/v1/account/tokens/{token_id}"): (404, None),
     # Admin routes act on other accounts by design: a normal account gets 403
@@ -66,6 +69,7 @@ GROUP_ROUTES = [
     ("POST", "/lists", {"name": "x"}),
     ("PUT", "/lists/order", {"list_ids": []}),
     ("POST", "/tasks", {"list_id": 1, "title": "x"}),
+    ("POST", "/absences", {"from_on": "2030-01-01", "to_on": "2030-01-02"}),
 ]
 
 
@@ -114,11 +118,17 @@ class IsolationTest(unittest.TestCase):
         ).json()
         done = self.bert.post(f"{self.base}/tasks/{task['id']}/done", json={"version": task["version"]})
         self.assertEqual(done.status_code, 200, done.text)
+        # Carl is away for a week
+        away = self.bert.post(
+            f"{self.base}/absences", json={"user_id": carl_id, "from_on": "2026-11-24", "to_on": "2026-11-30"}
+        )
+        self.assertEqual(away.status_code, 201, away.text)
         self.bert_ids = {
             "group_id": gid,
             "list_id": list_id,
             "task_id": task["id"],
             "completion_id": done.json()["completion"]["id"],
+            "absence_id": away.json()["id"],
             "user_id": carl_id,
             "session_id": self.bert.get("/v1/account/sessions").json()[0]["id"],
             "invitation_id": self.anna.post("/v1/admin/invitations", json={}).json()["id"],

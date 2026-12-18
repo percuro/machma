@@ -1,20 +1,21 @@
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { loadChunk } from '../app/lazy';
 import { CreditSheet } from '../components/CreditSheet';
 import { ChevronRightIcon, PlusIcon } from '../components/Icons';
 import { queryState } from '../components/queryState';
-import { Sheet } from '../components/Sheet';
 import { TaskRow } from '../components/TaskRow';
 import { useBoard } from '../hooks/useBoard';
 import { useGroupId } from '../hooks/useGroupData';
-import { useListActions } from '../hooks/useListActions';
 import { useSession } from '../hooks/useSession';
 import { useTaskSheet } from '../hooks/useTaskSheet';
 import { useTicking } from '../hooks/useTicking';
 import { useT } from '../i18n';
-import { errorText } from '../lib/api';
 import { byDue, isOpen, matches } from '../lib/tasks';
 import type { Task, TaskList } from '../lib/types';
+
+// Opened now and then: its own chunk, which the service worker keeps for offline use
+const NewList = lazy(() => loadChunk(() => import('../components/NewList')).then((m) => ({ default: m.NewList })));
 
 /** The lists of the household, with what is open and overdue in each, and a search over all of them. */
 export function ListsPage() {
@@ -87,7 +88,11 @@ export function ListsPage() {
         ))}
       {taskSheet.sheet}
       <CreditSheet ticking={ticking} members={b.members} me={me.id} />
-      {adding && <NewList onClose={() => setAdding(false)} />}
+      {adding && (
+        <Suspense fallback={null}>
+          <NewList onClose={() => setAdding(false)} />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -106,34 +111,5 @@ function ListLink({ gid, list, tasks }: { gid: number; list: TaskList; tasks: Ta
         <ChevronRightIcon />
       </Link>
     </li>
-  );
-}
-
-function NewList({ onClose }: { onClose: () => void }) {
-  const t = useT();
-  const { create } = useListActions();
-  const [name, setName] = useState('');
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    create.mutate(name.trim(), { onSuccess: onClose });
-  };
-  return (
-    <Sheet title={t.lists.newListTitle} onClose={onClose}>
-      <form className="form" onSubmit={submit}>
-        <label className="field">
-          <span>{t.common.name}</span>
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoFocus />
-        </label>
-        {create.isError && <p className="error" role="alert">{errorText(create.error)}</p>}
-        <div className="button-row">
-          <button type="submit" className="button primary" disabled={!name.trim() || create.isPending}>
-            {t.common.save}
-          </button>
-          <button type="button" className="button" onClick={onClose}>
-            {t.common.cancel}
-          </button>
-        </div>
-      </form>
-    </Sheet>
   );
 }

@@ -11,11 +11,13 @@ import { QuickAdd } from '../components/QuickAdd';
 import { TaskRow } from '../components/TaskRow';
 import { WaitingTicks } from '../components/WaitingTicks';
 import { useBoard } from '../hooks/useBoard';
+import { useFormat } from '../hooks/useFormat';
 import { useGroupId } from '../hooks/useGroupData';
 import { useSession } from '../hooks/useSession';
 import { useTaskSheet } from '../hooks/useTaskSheet';
 import { useTicking } from '../hooks/useTicking';
 import { useT } from '../i18n';
+import { addDays } from '../lib/dates';
 import { doneToday } from '../lib/done-today';
 import { readTodayFilter, writeTodayFilter } from '../lib/storage';
 import { byDue, shown, type Filter } from '../lib/tasks';
@@ -38,6 +40,8 @@ export function TodayPage() {
   const taskSheet = useTaskSheet(b, ticking);
   const [filter, setFilter] = useState<Filter>(readTodayFilter);
   const [suggesting, setSuggesting] = useState(false);
+  const [showPaused, setShowPaused] = useState(false);
+  const format = useFormat();
   const state = queryState([b.query], !!b.board);
 
   const choose = (value: Filter) => {
@@ -46,6 +50,9 @@ export function TodayPage() {
   };
   const tasks = (b.board?.tasks ?? []).filter((task) => shown(task, filter, me.id)).sort(byDue);
   const sections = SECTIONS.map((status) => [status, tasks.filter((task) => task.status === status)] as const);
+  const paused = tasks.filter((task) => task.status === 'paused');
+  // The household, or oneself, is away today: said first, since it explains an empty day
+  const away = b.here.absences.rest({ resume_on: null, people: [me.id] }, b.today);
   const noList = b.board && b.board.lists.filter((list) => !list.archived).length === 0;
   const empty = filter === 'mine' ? t.today.nothingMine : filter === 'open' ? t.today.nothingOpen : t.today.nothingDue;
   const done = useMemo(
@@ -102,6 +109,12 @@ export function TodayPage() {
                       </Suspense>
                     ) : (
                       <>
+                        {away && (
+                          <p className="notice info away-notice">
+                            {away.why === 'household' ? t.today.awayHousehold(format.long(away.back_on)) : t.today.awayMe(format.long(addDays(away.back_on, -1)))}{' '}
+                            <Link to={`/g/${gid}/household#away`}>{t.today.awayChange}</Link>
+                          </p>
+                        )}
                         {ticked > 0 && (
                           <p className="day-progress">
                             <span>{left === 0 ? t.today.allDone : t.today.progress(ticked, ticked + left)}</span>
@@ -110,7 +123,7 @@ export function TodayPage() {
                             </span>
                           </p>
                         )}
-                        {sections.every(([, items]) => items.length === 0) && !(ticked > 0 && left === 0) && <p className="empty">{empty}</p>}
+                        {sections.every(([, items]) => items.length === 0) && !(ticked > 0 && left === 0) && !away && <p className="empty">{empty}</p>}
                         {sections.map(([status, items]) =>
                           items.length === 0 ? null : (
                             <section key={status} aria-labelledby={`today-${status}`}>
@@ -126,6 +139,23 @@ export function TodayPage() {
                           ),
                         )}
                         <DoneToday entries={done} ticking={ticking} />
+                        {paused.length > 0 && (
+                          <section aria-labelledby="today-paused" className="paused-part">
+                            <h2 className="sr-only" id="today-paused">
+                              {t.today.paused} {paused.length}
+                            </h2>
+                            <button type="button" className="button small quiet" aria-expanded={showPaused} onClick={() => setShowPaused(!showPaused)}>
+                              {showPaused ? t.today.hidePaused : t.today.showPaused(paused.length)}
+                            </button>
+                            {showPaused && (
+                              <ul className="list card">
+                                {paused.map((task) => (
+                                  <TaskRow key={task.id} task={task} gid={gid} me={me.id} today={b.today} members={b.members} onTick={ticking.toggle} onOpen={taskSheet.open} />
+                                ))}
+                              </ul>
+                            )}
+                          </section>
+                        )}
                       </>
                     )}
                   </>

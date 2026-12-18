@@ -66,6 +66,29 @@ A task in turns keeps whose turn it is (`rotation_pos`, counted on in the order 
 | later | after that |
 | some day | none |
 
+## Pauses and absences
+
+A task can rest: paused by itself until a day (`tasks.resume_on`, the first day it goes on), or because people are away (table `absences`: a person, or the household when `user_id` is empty, from a day to a day, both included).
+
+A task rests on a day when
+
+- the day is before its `resume_on`, or
+- the household is away on it, or
+- everyone it waits for is away on it: the person it belongs to; for a task in turns, every active person in the order. A task open to anyone waits for nobody and only rests with the household.
+
+**Nothing of this is written into the task.** `series_due`, `due_on` and `rotation_pos` stay what they would be without the rest, so deleting an absence or ending a pause puts everything back. Only what is shown is worked out:
+
+- A date on a day of rest moves to the first day after the rest. A task with a fixed rule takes its first regular date from that day on (bins stay on Tuesdays); every other task takes the day itself.
+- While a task rests today and its date lies before the end of the rest, its status is `paused`: not overdue, no reminder, a part of its own in the app. A task that rests today but is due only after the rest keeps its ordinary status.
+- In turns, whoever is away on the day the task is due (today, if it is overdue) is passed over; the next person who is there is named. The stored turn does not move, so someone who is back before the task is due is on again. If everyone is away, the task rests.
+- Missed dates that fell into a rest are not counted.
+
+**Ticking off** uses the rests that are over by the day of the tick. Done before or during a rest, a task counts for the date it was due, and the next date is worked out from there (and may then be moved by the rest when shown). Done after a rest, a little early, it counts for the moved date. Whoever is named as being on gets the credit, and the turn goes on from them; a person passed over lost that turn.
+
+The board gives both: `series_due` and `due_on` as shown, `stored_series_due` and `stored_due_on` as kept, `resume_on`, and `rest` (`back_on`, and why: `task`, `household` or `away`) when the task rests today. With these and the list of absences the device works out the same, also without a connection (`frontend/src/lib/pauses.ts`, `backend/app/services/pauses.py`). The day read with a key (`/today`) uses the shown dates and leaves out what rests.
+
+The reminder of a day is not sent to someone who is away on it, and never names a task that rests.
+
 ## The week ahead
 
 The week in the app shows, for a task that repeats, also the dates after the one that is due. They are not stored anywhere: the app ticks its copy of the task off on each date in turn, on the device, with the same rules (`frontend/src/lib/week.ts`). An overdue task is taken as done today. A task counted from when it was done is taken as done on the day it is due. So the preview holds exactly as long as everything is done on its day by the person whose turn it is.
@@ -73,4 +96,5 @@ The week in the app shows, for a task that repeats, also the dates after the one
 ## Tests
 
 - `backend/tests/test_recurrence_cases.py` and `frontend/src/lib/recurrence.test.ts` run every case of the fixture. Its expected dates are worked out from a calendar by hand.
+- `backend/tests/test_pause_cases.py` and `frontend/src/lib/pauses.test.ts` do the same for pauses and absences, with `backend/tests/fixtures/pause_cases.json`.
 - The same Python file compares the search, which jumps whole periods, with a walk day by day over four years for 2000 random rules, and checks that done on any day, no date of a fixed series is left out between that day and the next date.

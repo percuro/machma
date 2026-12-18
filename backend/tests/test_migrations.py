@@ -18,6 +18,18 @@ INSERT INTO groups (id, name, timezone, day_end_hour) VALUES (1, 'Familie', 'Eur
     (2, 'Home', NULL, 0);
 INSERT INTO memberships (group_id, user_id, role, active) VALUES (1, 1, 'admin', 1), (1, 2, 'member', 1),
     (1, 3, 'member', 1), (2, 2, 'admin', 1);
+INSERT INTO task_lists (id, group_id, name, position, version) VALUES (1, 1, 'Wohnung', 1, 1), (2, 2, 'Home', 1, 1);
+INSERT INTO tasks (id, group_id, list_id, title, note, freq, interval, weekdays, base, anchor_on, series_due, due_on,
+        last_done_on, assign_mode, assignee_id, rotation_pos, created_by, version)
+    VALUES (1, 1, 1, 'Restmüll', 'Tonne vor das Tor', 'week', 1, 8, 'fixed', '2026-12-03', '2026-12-17', '2026-12-19',
+        '2026-12-10', 'rotation', 1, 3, 1, 7),
+    (2, 1, 1, 'Filter tauschen', NULL, 'month', 3, 0, 'floating', '2026-09-15', '2026-12-15', '2026-12-15', NULL,
+        'person', 3, 0, 2, 1),
+    (3, 2, 2, 'Call the plumber', NULL, 'once', 1, 0, 'fixed', '2026-12-01', NULL, NULL, NULL, 'open', NULL, 0, 2, 2);
+INSERT INTO task_rotation (group_id, task_id, position, user_id) VALUES (1, 1, 0, 1), (1, 1, 1, 2), (1, 1, 2, 3);
+INSERT INTO completions (group_id, task_id, list_id, task_title, kind, occurrence, done_on, done_by, recorded_by,
+        prev_series_due, prev_due_on, prev_rotation_pos, version_after)
+    VALUES (1, 1, 1, 'Restmüll', 'done', '2026-12-10', '2026-12-10', 3, 1, '2026-12-10', '2026-12-10', 2, 7);
 """
 
 

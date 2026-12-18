@@ -14,6 +14,7 @@ import secrets
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
+from app.models.absence import Absence
 from app.models.audit import AuditEntry
 from app.models.group import Invite, Membership
 from app.models.task import Completion, Task, TaskRotation
@@ -50,6 +51,8 @@ def reassign(db: Session, group_id: int, old_user_id: int, new_user_id: int) -> 
         (Task, Task.assignee_id, Task.group_id == group_id),
         (Task, Task.created_by, Task.group_id == group_id),
         (TaskRotation, TaskRotation.user_id, TaskRotation.group_id == group_id),
+        (Absence, Absence.user_id, Absence.group_id == group_id),
+        (Absence, Absence.created_by, Absence.group_id == group_id),
         (Completion, Completion.done_by, Completion.group_id == group_id),
         (Completion, Completion.recorded_by, Completion.group_id == group_id),
     ):

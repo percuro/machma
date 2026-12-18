@@ -13,8 +13,10 @@ Who a task is for:
   the credit (app.services.completion_service).
 - open: anyone.
 
-``tasks.assignee_id`` keeps who it is for now, so queries (the reminder, "mine") need no turn
-logic; it is set again after every change.
+``tasks.assignee_id`` keeps who it is for by the order alone; it is set again after every
+change and decides whom a change "gave" a task to. What is shown and who is reminded also
+looks at who is away (``Presence``, app.services.pauses): that is worked out on reading and
+never stored, so deleting an absence brings everything back.
 
 Creating or changing a task reports whom it was just given to (``newly_given``), for the push
 "someone gave you a task". Only a change someone makes counts: the turn passing on after a
@@ -30,6 +32,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app.errors import AppError
+from app.models.absence import Absence
 from app.models.task import (
     ASSIGN_PERSON,
     ASSIGN_ROTATION,
@@ -42,11 +45,14 @@ from app.schemas.tasks import ListCreate, ListUpdate, RuleWrite, TaskCreate, Tas
 from app.services import audit_service, idempotency, recurrence
 from app.services.access import GroupContext
 from app.services.auth_service import utcnow
+from app.services.pauses import Absences, Away, Rest, Waits, turn_day
 from app.services.recurrence import Rule, RuleError, State
 
 # Closed one-off tasks stay on the board this long, so they can be seen and opened again
 CLOSED_VISIBLE = timedelta(days=3)
 RECENT = 30
+# An absence that ended longer ago than this no longer moves anything
+ABSENCES_KEPT = timedelta(days=400)
 
 
 def changed_elsewhere(version: int, **params) -> AppError:
@@ -119,6 +125,72 @@ def effective_assignee(task: Task, active: set[int]) -> int | None:
     return turn.user_id if turn else None
 
 
+# --- With pauses and absences ---------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Presence:
+    """A household on one day: who is in it and who is away when. Where a task stands and
+    whose turn it is are worked out from this."""
+
+    today: date
+    active: set[int]
+    absences: Absences
+    rows: list[Absence]
+
+
+def presence_of(db, group_id: int, active: set[int], today: date) -> Presence:
+    rows = db.scalars(
+        select(Absence)
+        .where(Absence.group_id == group_id, Absence.to_on >= today - ABSENCES_KEPT)
+        .order_by(Absence.from_on, Absence.id)
+    ).all()
+    absences = Absences(Away(row.user_id, row.from_on, row.to_on) for row in rows)
+    return Presence(today, active, absences, list(rows))
+
+
+def presence(ctx: GroupContext, today: date) -> Presence:
+    return presence_of(ctx.db, ctx.group.id, ctx.member_ids(active_only=True), today)
+
+
+def waits_of(task: Task, active: set[int]) -> Waits:
+    """What can make the task rest: its own pause and the people it waits for."""
+    if task.assign_mode == ASSIGN_PERSON:
+        people = (task.assignee_id,) if task.assignee_id in active else ()
+    elif task.assign_mode == ASSIGN_ROTATION:
+        people = tuple(row.user_id for row in task.rotation if row.user_id in active)
+    else:
+        people = ()
+    return Waits(resume_on=task.resume_on, people=people)
+
+
+def shown_of(task: Task, presence: Presence) -> State:
+    """The task with its dates moved past the days it rests on."""
+    return presence.absences.shown(waits_of(task, presence.active), rule_of(task), task.anchor_on, state_of(task))
+
+
+def resting(task: Task, presence: Presence) -> Rest | None:
+    return presence.absences.rest(waits_of(task, presence.active), presence.today)
+
+
+def turn_now(task: Task, presence: Presence) -> Turn | None:
+    """Whose turn it is: as current_turn, and whoever is away on the day it is due is passed over."""
+    if task.assign_mode != ASSIGN_ROTATION:
+        return None
+    day = turn_day(shown_of(task, presence), presence.today)
+    order = [row.user_id for row in task.rotation]
+    found = presence.absences.turn(order, task.rotation_pos, presence.active, day)
+    return Turn(*found) if found else None
+
+
+def assignee_now(task: Task, presence: Presence) -> int | None:
+    """Who the task is for now: the person, whose turn it is, or None (anyone)."""
+    if task.assign_mode == ASSIGN_PERSON:
+        return task.assignee_id if task.assignee_id in presence.active else None
+    turn = turn_now(task, presence)
+    return turn.user_id if turn else None
+
+
 @dataclass(frozen=True)
 class Assignment:
     """Who a task is for, to compare before and after a change."""
@@ -154,10 +226,12 @@ def newly_given(before: Assignment, after: Assignment, actor_id: int) -> list[tu
     return [(user_id, why) for user_id, why in given if user_id != actor_id]
 
 
-def task_read(task: Task, today: date, active: set[int]) -> dict:
+def task_read(task: Task, presence: Presence) -> dict:
     rule = rule_of(task)
-    state = state_of(task)
-    status_, overdue = recurrence.status(state, today)
+    waits = waits_of(task, presence.active)
+    stored = state_of(task)
+    state = presence.absences.shown(waits, rule, task.anchor_on, stored)
+    status_, overdue, rest = presence.absences.status(waits, stored, state, presence.today)
     return {
         "id": task.id,
         "list_id": task.list_id,
@@ -174,19 +248,27 @@ def task_read(task: Task, today: date, active: set[int]) -> dict:
             "base": task.base,
         },
         "anchor_on": task.anchor_on,
-        "series_due": task.series_due,
-        "due_on": task.due_on,
+        "series_due": state.series_due,
+        "due_on": state.due_on,
+        "stored_series_due": task.series_due,
+        "stored_due_on": task.due_on,
+        "resume_on": task.resume_on,
+        "rest": {"back_on": rest.back_on, "why": rest.why} if rest else None,
         "last_done_on": task.last_done_on,
         "closed": state.closed,
         "assign_mode": task.assign_mode,
-        "assignee_id": effective_assignee(task, active),
+        "assignee_id": assignee_now(task, presence),
         "rotation": [row.user_id for row in task.rotation],
         "rotation_pos": task.rotation_pos,
         "status": status_,
         "overdue_days": overdue,
-        "missed": recurrence.missed_count(rule, task.anchor_on, state, today),
+        "missed": presence.absences.missed(waits, rule, task.anchor_on, state, presence.today),
         "version": task.version,
     }
+
+
+def absence_read(absence: Absence) -> dict:
+    return {"id": absence.id, "user_id": absence.user_id, "from_on": absence.from_on, "to_on": absence.to_on}
 
 
 def completion_read(completion: Completion) -> dict:
@@ -233,7 +315,7 @@ def get_list(ctx: GroupContext, list_id: int) -> TaskList:
 
 
 def board(ctx: GroupContext, today: date) -> dict:
-    active = ctx.member_ids(active_only=True)
+    here = presence(ctx, today)
     lists = ctx.db.scalars(
         select(TaskList).where(TaskList.group_id == ctx.group.id).order_by(TaskList.position, TaskList.id)
     ).all()
@@ -253,8 +335,9 @@ def board(ctx: GroupContext, today: date) -> dict:
     return {
         "today": today,
         "lists": [list_read(task_list) for task_list in lists],
-        "tasks": [task_read(task, today, active) for task in tasks],
+        "tasks": [task_read(task, here) for task in tasks],
         "recent": [completion_read(completion) for completion in recent],
+        "absences": [absence_read(absence) for absence in here.rows],
     }
 
 
@@ -414,7 +497,7 @@ def create_task(
     and whom it was given to (nobody, for a repeated request)."""
     active = ctx.member_ids(active_only=True)
     if (earlier := idempotency.previous(ctx, key, "task")) is not None:
-        return task_read(idempotency.load(ctx, earlier, get_task), today, active), True, []
+        return task_read(idempotency.load(ctx, earlier, get_task), presence(ctx, today)), True, []
     task_list = get_list(ctx, data.list_id)
     rule = check_rule(data.rule)
     task = Task(
@@ -432,7 +515,7 @@ def create_task(
     given = newly_given(Assignment(), assignment_of(task, active), ctx.user.id)
     task_id = idempotency.commit(ctx, key, "task", task.id)
     replayed = task_id != task.id
-    return task_read(get_task(ctx, task_id), today, active), replayed, [] if replayed else given
+    return task_read(get_task(ctx, task_id), presence(ctx, today)), replayed, [] if replayed else given
 
 
 def update_task(ctx: GroupContext, task_id: int, data: TaskUpdate, today: date) -> tuple[dict, list[tuple[int, str]]]:
@@ -472,7 +555,7 @@ def update_task(ctx: GroupContext, task_id: int, data: TaskUpdate, today: date) 
     task.version += 1
     audit_service.record(ctx, "task", task.id, "update", changes or None)
     ctx.db.commit()
-    return task_read(get_task(ctx, task.id), today, active), given
+    return task_read(get_task(ctx, task.id), presence(ctx, today)), given
 
 
 def delete_task(ctx: GroupContext, task_id: int) -> None:

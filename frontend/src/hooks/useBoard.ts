@@ -2,7 +2,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../lib/api';
 import { todayIn } from '../lib/dates';
-import { onDay } from '../lib/tasks';
+import { onDay, presenceOf, upgradeBoard } from '../lib/tasks';
 import {
   allTicks,
   applyOutcome,
@@ -112,11 +112,15 @@ export function useBoard() {
   const queue = useTickQueue(gid);
   const today = groupToday(group.data, query.data?.today ?? '');
   const active = useMemo(() => activeIds(group.data), [group.data]);
+  // What the server last said; a board kept on the device may be from a version before pauses
+  const server = useMemo(() => (query.data ? upgradeBoard(query.data) : undefined), [query.data]);
+  // The household today: who is in it and who is away when
+  const here = useMemo(() => presenceOf(today, active, server?.absences), [today, active, server?.absences]);
   const board: Board | undefined = useMemo(() => {
-    if (!query.data) return undefined;
-    const ticked = applyTicks(query.data, queue, active, me.id, today);
-    return { ...ticked, today, tasks: ticked.tasks.map((task) => onDay(task, today)) };
-  }, [query.data, queue, active, me.id, today]);
+    if (!server) return undefined;
+    const ticked = applyTicks(server, queue, here, me.id);
+    return { ...ticked, today, tasks: ticked.tasks.map((task) => onDay(task, here)) };
+  }, [server, queue, here, me.id, today]);
 
   const tick = useCallback(
     (task: Task, kind: TickAction['kind'], doneBy: number | null = null, on?: string): QueuedTick => {
@@ -146,6 +150,7 @@ export function useBoard() {
     board,
     today,
     active,
+    here,
     members: group.data?.members ?? [],
     tick,
     sync,

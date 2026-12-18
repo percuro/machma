@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useFormat } from '../hooks/useFormat';
 import { useT } from '../i18n';
 import { daysBetween } from '../lib/dates';
 import { describeRule } from '../lib/rule-text';
@@ -19,11 +20,13 @@ interface MetaProps {
 /** The line under a task's title: since when it is overdue, how often it comes, and whose it is. */
 export function TaskMeta({ task, me, today, members, listName }: MetaProps) {
   const t = useT();
+  const format = useFormat();
   const assignee = members.find((m) => m.user_id === task.assignee_id);
   const mine = task.assignee_id === me;
   const name = mine ? t.tasks.me : (assignee?.display_name ?? '');
   return (
     <span className="meta">
+      {task.status === 'paused' && task.rest && <span className="resting">{t.tasks.rest[task.rest.why](format.short(task.rest.back_on))}</span>}
       {task.status === 'overdue' && <span className="since">{t.tasks.since(task.overdue_days)}</span>}
       {task.missed > 0 && <span>{t.tasks.missed(task.missed)}</span>}
       {task.rule.freq !== 'once' ? (

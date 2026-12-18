@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Me } from '../lib/types';
@@ -12,7 +12,7 @@ import { errorText } from '../lib/api';
 import { loginReturnPath, startOidc } from '../lib/oidc';
 import { isValidGroupId } from '../hooks/useGroupData';
 import { LoginPage } from '../pages/LoginPage';
-import { SetupPage } from '../pages/SetupPage';
+import { loadChunk } from '../app/lazy';
 import { APP_NAME } from '../app/brand';
 import { useT } from '../i18n';
 import { Loading } from './Status';
@@ -24,6 +24,9 @@ import { unsubscribeLocally } from '../lib/push';
 import { ChartIcon, CheckCircleIcon, ChevronLeftIcon, ListIcon, UserIcon, UsersIcon } from './Icons';
 import { openedFromHome } from '../lib/entry';
 import { BrandMark } from './BrandMark';
+
+// Shown once in the life of an instance, before its first account: its own chunk
+const SetupPage = lazy(() => loadChunk(() => import('../pages/SetupPage')).then((m) => ({ default: m.SetupPage })));
 
 export function AppLayout() {
   const me = useMe();
@@ -84,7 +87,13 @@ export function AppLayout() {
 function SignedOut({ via }: { via: boolean }) {
   const setup = useSetupStatus();
   if (setup.isPending) return <main className="center"><Loading /></main>;
-  if (setup.data?.needed) return <SetupPage />;
+  if (setup.data?.needed) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <SetupPage />
+      </Suspense>
+    );
+  }
   return via ? <PassThrough /> : <LoginPage />;
 }
 

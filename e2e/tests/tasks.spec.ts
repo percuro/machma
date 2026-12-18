@@ -126,7 +126,7 @@ test('without a connection, ticks wait on the device, survive a reload and are s
   await expect(section(page, 'Heute')).toBeHidden();
 
   await context.setOffline(false);
-  await expect(page.getByText(/Haken warten? auf Verbindung/)).toBeHidden({ timeout: 30_000 });
+  await expect(page.getByText(/Haken warte[nt] auf Verbindung/)).toBeHidden({ timeout: 30_000 });
   expect((await log(request, group.id)).map((c) => c.task_title).sort()).toEqual(['Katzenklo', 'Pflanzen gießen', 'Waschmaschine leeren']);
   await page.reload();
   await expect(section(page, 'Bald').getByRole('listitem')).toHaveCount(3);

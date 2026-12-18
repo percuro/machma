@@ -11,11 +11,12 @@ import {
   takeBack,
   type TickAction,
 } from './task-outbox';
+import { presenceOf } from './tasks';
 import type { Board, Completion } from './types';
 
 const TODAY = '2026-12-01';
-const active = new Set([1, 2]);
-const board = (tasks = [task()]): Board => ({ today: TODAY, lists: [], tasks, recent: [] });
+const here = presenceOf(TODAY, new Set([1, 2]));
+const board = (tasks = [task()]): Board => ({ today: TODAY, lists: [], tasks, recent: [], absences: [] });
 const done = (change: Partial<TickAction> = {}): TickAction => ({
   kind: 'done', taskId: 10, version: 4, occurrence: TODAY, on: TODAY, doneBy: null, ...change,
 });
@@ -48,14 +49,14 @@ describe('the board as it is shown', () => {
   it('applies waiting ticks one after the other', () => {
     queueTick(1, 7, done());
     queueTick(1, 7, done({ version: 5, occurrence: '2026-12-08' }));
-    const shown = applyTicks(board(), allTicks(), active, 1, TODAY);
+    const shown = applyTicks(board(), allTicks(), here, 1);
     expect([shown.tasks[0].due_on, shown.tasks[0].version]).toEqual(['2026-12-15', 6]);
   });
 
   it('does not apply a tick to a newer version', () => {
     queueTick(1, 7, done());
     const answered = board([task({ version: 5, due_on: '2026-12-08' })]);
-    expect(applyTicks(answered, allTicks(), active, 1, TODAY)).toBe(answered);
+    expect(applyTicks(answered, allTicks(), here, 1)).toBe(answered);
   });
 
   it('puts the answer in, and drops a deleted task', () => {
