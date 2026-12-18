@@ -11,6 +11,8 @@ main#content:focus { outline: none; }
 .button-row { margin-top: var(--space-4); }
 .dialog .button-row { margin-top: 0; }
 .row .meta { overflow: hidden; text-overflow: ellipsis; }
+/* The line under the title of a row, also where it is a span */
+.row .main > .meta { display: block; }
 a.button { display: inline-flex; }
 a.title { color: inherit; text-decoration: none; }
 /* A state with its symbol: the check of "all there" */
@@ -248,5 +250,7 @@ button.list-link:focus-visible { outline: 3px solid var(--focus); outline-offset
 .toast .toast-actions { display: inline-flex; gap: var(--space-1); margin-left: var(--space-2); padding: 0; background: none; box-shadow: none; animation: none; pointer-events: auto; }
 .toast .toast-actions .button { min-height: var(--tap); background: none; color: inherit; border-color: currentColor; }
 .toast .toast-actions .button:focus-visible { outline-color: var(--bg); }
-.key-box { background: var(--ok-bg); color: var(--ok-text); flex-direction: column; align-items: stretch; gap: var(--space-2); }
+.key-box { background: var(--ok-bg); color: var(--ok-text); flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--space-2); }
+/* A notice lays its parts side by side with a width to start from; stacked, that would be their height */
+.key-box > p, .key-box > div { flex: 0 0 auto; }
 .key-box input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-sm); }

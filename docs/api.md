@@ -9,6 +9,9 @@ In the profile, under **Keys for other apps**: give it a name ("Start page"), ch
 | May | Allows |
 |---|---|
 | read | `GET /api/v1/groups/{id}/today` |
+| calendar | `GET /api/v1/groups/{id}/tasks.ics` (see [The tasks as a calendar](#the-tasks-as-a-calendar)) |
+
+A key has one of the two.
 
 A key belongs to its person and one household. When the person leaves the household, is deactivated or deletes the account, the key stops working. Revoking it in the profile takes effect at once. The profile lists when each key was used last; creating and revoking appear in the person's security log, and a wrong key appears among the failed attempts of the instance.
 
@@ -41,9 +44,22 @@ The household's number is in the address of the app (`/g/1/…`).
 
 `turn_name` is whom the task is for now: the person it is assigned to, or whose turn it is when the household takes turns; `null` when anyone can do it. `done` counts the tasks ticked off on that day.
 
+## The tasks as a calendar
+
+In the profile, under **Tasks in your calendar**, a person creates an address their calendar app subscribes to. The calendar then shows each of their tasks as an all-day event on the day it is due and fetches changes by itself (it is asked to look once an hour).
+
+```
+https://chores.example.org/api/v1/groups/1/tasks.ics?key=ak_…&lang=en
+```
+
+- **Whose tasks:** those of the person who created the address: assigned to them, or their turn. Tasks open to anyone and tasks of others are not in it.
+- **Which days:** the day a task is due; what is overdue stands on today, with "Overdue since …" in its description. A task that repeats also shows its further dates for eight weeks, worked out as if it were done on each of its days, as the week in the app does; a task in turns only on the days that are theirs. A task that comes every single day shows only its next day. Pauses and absences are taken into account.
+- **The key:** a calendar app cannot send a header, so on this one address the key may be part of the address (`?key=`). It is a key of its own kind (`calendar`) that opens this feed and nothing else, is listed in the profile with the other keys and is revoked there. The server keeps it out of its access log; a proxy in front of it may log it.
+- `lang` is `de` or `en`; without it the language of the account is used, else English.
+
 ## Stability
 
-`GET /health` and `GET …/today` are stable: fields are only added, never removed or changed, and a test compares them with the first release on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
+`GET /health`, `GET …/today` and `GET …/tasks.ics` are stable: fields are only added, never removed or changed, and a test compares them with the first release on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
 
 ## Errors
 

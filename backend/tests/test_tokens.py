@@ -73,8 +73,11 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
             path = re.sub(r"\{(\w+)\}", lambda m: str(values.get(m.group(1), 1)), template)
             body = {} if method in ("POST", "PUT", "PATCH") else None
             response = self.call(token, method, path, json=body)
-            if (method, template) in TOKEN_ROUTES:
+            if TOKEN_ROUTES.get((method, template)) == "read":
                 self.assertNotIn(response.status_code, (401, 403), (method, template, response.text))
+            elif (method, template) in TOKEN_ROUTES:
+                # Listed for a key of another kind
+                self.assertEqual(code(response), "token_missing_scope", (method, template))
             elif anonymous.request(method, path, json=body).status_code == 401:
                 # Everything else that needs an account stays closed, whatever it is
                 self.assertEqual(response.status_code, 403, (method, template, response.text))

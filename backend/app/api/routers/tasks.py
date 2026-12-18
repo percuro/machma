@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 
@@ -26,7 +27,14 @@ from app.schemas.tasks import (
     VersionWrite,
 )
 from app.schemas.today import Today
-from app.services import absence_service, completion_service, notification_service, task_service, today_service
+from app.services import (
+    absence_service,
+    calendar_service,
+    completion_service,
+    notification_service,
+    task_service,
+    today_service,
+)
 from app.services.access import GroupContext
 from app.services.idempotency import idempotency_key
 
@@ -61,6 +69,26 @@ def read_today(
     """The household's day for other apps: what is due (today also what is overdue), whose turn
     it is, and how much was done. Stable; a key with the scope "read" reaches it."""
     return today_service.day_of(ctx, today_service.check_day(day, today), today)
+
+
+@router.get(
+    "/{group_id}/tasks.ics",
+    response_class=Response,
+    responses={200: {"content": {"text/calendar": {}}, "description": "The tasks as an iCalendar feed"}},
+)
+def read_calendar(
+    lang: Literal["de", "en"] | None = Query(default=None, description="Language of the feed"),
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+):
+    """The tasks of whoever asks as a calendar to subscribe to: every task that is theirs an
+    all-day event on the day it is due, with the further dates of what repeats for eight weeks.
+    With a key of the scope "calendar", which a calendar app may also send as ?key=."""
+    return Response(
+        calendar_service.feed(ctx, today, lang),
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": 'inline; filename="tasks.ics"', "Cache-Control": "private, max-age=300"},
+    )
 
 
 # --- Lists --------------------------------------------------------------------

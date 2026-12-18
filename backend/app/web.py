@@ -7,6 +7,7 @@ import asyncio
 import logging
 import mimetypes
 import os
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -29,6 +30,21 @@ if not logging.getLogger().handlers:
         format="%(levelname)s:     %(name)s %(message)s",
     )
 logger = logging.getLogger("app")
+
+
+class HideSecrets(logging.Filter):
+    """What opens something stays out of the access log: a key in an address (the calendar
+    feed's ?key=) and the one-time code a login provider sends the browser back with."""
+
+    _SECRET = re.compile(r"([?&](?:key|code|state)=)[^&\s]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(self._SECRET.sub(r"\1…", arg) if isinstance(arg, str) else arg for arg in record.args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(HideSecrets())
 
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 

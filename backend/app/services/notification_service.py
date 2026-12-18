@@ -13,8 +13,9 @@ morning does not send a late one. Nothing due, no message.
 When someone gives a task to someone else (task_service.newly_given), that person hears about
 it at once, if they want to.
 
-Members without an account (placeholders) never receive anything, and their tasks are in
-nobody's digest.
+Members without an account (placeholders) never receive anything. Their tasks are in the digest
+of whoever asked for it ("also remind me for Emma", ``digest_for``), named with the person:
+"Emma: Zimmer aufräumen". Once such a member has an account of their own, they are left out again.
 """
 
 import json
@@ -56,7 +57,39 @@ def settings_of(user: User) -> NotifySettings:
         return NotifySettings()
 
 
+def dependants_of(db: Session, user: User) -> list[dict]:
+    """The members without an account in the households the account is in."""
+    mine = select(Membership.group_id).where(Membership.user_id == user.id, Membership.active.is_(True))
+    rows = db.execute(
+        select(User.id, User.display_name, Group.id, Group.name)
+        .join(Membership, Membership.user_id == User.id)
+        .join(Group, Group.id == Membership.group_id)
+        .where(
+            Membership.group_id.in_(mine),
+            Membership.active.is_(True),
+            User.placeholder.is_(True),
+            User.deleted_at.is_(None),
+        )
+        .order_by(Group.name, Group.id, User.display_name, User.id)
+    ).all()
+    return [
+        {"user_id": user_id, "display_name": name, "group_id": group_id, "group_name": group_name}
+        for user_id, name, group_id, group_name in rows
+    ]
+
+
+def read_settings(db: Session, user: User) -> NotifySettings:
+    """The settings without anyone the digest can no longer be for (they left, or have an account now)."""
+    settings = settings_of(user)
+    if settings.digest_for:
+        known = {found["user_id"] for found in dependants_of(db, user)}
+        settings.digest_for = [user_id for user_id in settings.digest_for if user_id in known]
+    return settings
+
+
 def store_settings(db: Session, user: User, settings: NotifySettings) -> None:
+    known = {found["user_id"] for found in dependants_of(db, user)}
+    settings.digest_for = sorted({user_id for user_id in settings.digest_for if user_id in known})
     user.notify = settings.model_dump_json()
     db.commit()
 
@@ -84,6 +117,11 @@ def _names(names: list[str], locale: str) -> str:
     if len(shown) == 1:
         return shown[0]
     return f"{', '.join(shown[:-1])} {word} {shown[-1]}"
+
+
+def _for(name: str, title: str) -> str:
+    """A task of a member without an account, in the digest of someone else."""
+    return f"{name}: {title}"
 
 
 def _digest_text(locale: str, overdue: list[str], today: list[str]) -> tuple[str, str]:
@@ -237,18 +275,23 @@ def _members(db: Session, user_ids: list[int]) -> dict[int, list[tuple[Membershi
     return found
 
 
-def _due_for(tasks: list[Task], here: Presence, user_id: int, with_open: bool) -> list[tuple[str, date]]:
-    """What is due for one person on the day of ``here``: title and the date as shown. A task
-    that rests that day (paused, or its people are away) is left out."""
-    found = []
+def _due_for(
+    tasks: list[Task], here: Presence, user_id: int, with_open: bool, others: dict[int, str]
+) -> list[tuple[str, date]]:
+    """What is due for one person on the day of ``here``: title and the date as shown, their
+    own first, then what is due for the ``others`` they asked to be reminded for (id -> name).
+    A task that rests that day (paused, or its people are away) is left out."""
+    mine, theirs = [], []
     for task in tasks:
         due_on = task_service.shown_of(task, here).due_on
         if due_on is None or due_on > here.today or task_service.resting(task, here):
             continue
         assignee = task_service.assignee_now(task, here)
         if assignee == user_id or (assignee is None and with_open):
-            found.append((task.title, due_on))
-    return found
+            mine.append((task.title, due_on))
+        elif assignee in others:
+            theirs.append((_for(others[assignee], task.title), due_on))
+    return sorted(mine, key=lambda found: found[1]) + sorted(theirs, key=lambda found: found[1])
 
 
 def _group_digests(
@@ -261,15 +304,28 @@ def _group_digests(
 ) -> list[tuple[Target, Message]]:
     """The digests that are due in one household."""
     local = now.replace(tzinfo=UTC).astimezone(get_zone(group.timezone or get_default_timezone_name()))
-    wanted: list[tuple[User, bool, date]] = []
+    wanted: list[tuple[User, NotifySettings, date]] = []
     for _membership, user in members:
         settings = settings_of(user)
         if settings.digest and subscriptions.get(user.id):
             day = _window_day(local, settings.digest_hour)
             if day is not None:
-                wanted.append((user, settings.digest_open, day))
+                wanted.append((user, settings, day))
     if not wanted:
         return []
+    # Members without an account here: only they can be in the digest of someone else
+    dependants = dict(
+        db.execute(
+            select(User.id, User.display_name)
+            .join(Membership, Membership.user_id == User.id)
+            .where(
+                Membership.group_id == group.id,
+                Membership.active.is_(True),
+                User.placeholder.is_(True),
+                User.deleted_at.is_(None),
+            )
+        ).all()
+    )
     active = set(
         db.scalars(select(Membership.user_id).where(Membership.group_id == group.id, Membership.active.is_(True)))
     )
@@ -280,23 +336,24 @@ def _group_digests(
             Task.group_id == group.id,
             Task.closed_at.is_(None),
             Task.due_on.is_not(None),
-            Task.due_on <= max(day for _user, _open, day in wanted),
+            Task.due_on <= max(day for _user, _settings, day in wanted),
             TaskList.archived_at.is_(None),
         )
         .options(selectinload(Task.rotation))
         .order_by(Task.title, Task.id)
     ).all()
     # The household as it is on each day asked for: who is away, what rests
-    days = {day: task_service.presence_of(db, group.id, active, day) for _user, _open, day in wanted}
+    days = {day: task_service.presence_of(db, group.id, active, day) for _user, _settings, day in wanted}
     items: list[tuple[Target, Message]] = []
-    for user, with_open, day in wanted:
+    for user, settings, day in wanted:
         # Who is away that day is left in peace, also about what anyone could do
         if days[day].absences.is_away(user.id, day):
             continue
         # Marked first: the digest is what was due at its hour, also when that was nothing
         if not _claim(db, user.id, f"digest:{day.isoformat()}", group.id, now):
             continue
-        mine = sorted(_due_for(tasks, days[day], user.id, with_open), key=lambda found: found[1])
+        others = {user_id: dependants[user_id] for user_id in settings.digest_for if user_id in dependants}
+        mine = _due_for(tasks, days[day], user.id, settings.digest_open, others)
         if not mine:
             continue
         overdue = [title for title, due_on in mine if due_on < day]

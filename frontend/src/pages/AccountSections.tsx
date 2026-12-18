@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiFetch, apiUrl, errorText } from '../lib/api';
-import type { ApiKey, ApiKeyCreated, DeletionPreview, DeviceSession, NotificationsState, NotifySettings } from '../lib/types';
+import type { ApiKey, ApiKeyCreated, DeletionPreview, Dependant, DeviceSession, NotificationsState, NotifySettings } from '../lib/types';
 import { PushError, pushSupport, subscribe, unsubscribe } from '../lib/push';
 import { ME_KEY } from '../hooks/useMe';
 import { useFormat } from '../hooks/useFormat';
@@ -253,6 +253,79 @@ export function Devices() {
 
 const KEYS = ['apiKeys'] as const;
 
+/**
+ * One's tasks as a calendar: a key that opens only the feed, inside the address a calendar app
+ * subscribes to. The key is listed with the others below, where it is revoked.
+ */
+export function CalendarFeed() {
+  const t = useT();
+  const c = t.calendar;
+  const me = useSession();
+  const { lang } = useI18n();
+  const queryClient = useQueryClient();
+  const [groupId, setGroupId] = useState(me.groups[0]?.id ?? 0);
+  const [feed, setFeed] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const make = useMutation({
+    mutationFn: () =>
+      apiFetch<ApiKeyCreated>('/v1/account/tokens', {
+        method: 'POST',
+        body: JSON.stringify({ label: c.label, group_id: groupId, scopes: ['calendar'] }),
+      }),
+    onSuccess: (key) => {
+      const url = new URL(apiUrl(`/v1/groups/${key.group_id}/tasks.ics`), window.location.origin);
+      url.searchParams.set('key', key.token);
+      // A calendar app does not say which language it reads: the one of this page
+      url.searchParams.set('lang', lang);
+      setFeed(url.toString());
+      setCopied(false);
+      void queryClient.invalidateQueries({ queryKey: KEYS });
+    },
+  });
+  if (me.groups.length === 0) return null;
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      // Not allowed: the field stays selectable
+    }
+  };
+  return (
+    <section className="card" aria-labelledby="calendar-feed">
+      <h2 id="calendar-feed" className="mt-0">{c.title}</h2>
+      <p className="subtle">{c.intro}</p>
+      {feed ? (
+        <div className="notice key-box" role="status">
+          <p className="m-0"><strong>{c.ready}</strong> {c.onlyNow}</p>
+          <input readOnly value={feed} onFocus={(e) => e.target.select()} aria-label={c.url} className="mono" spellCheck={false} />
+          <div className="button-row mt-0">
+            <a className="button primary" href={feed.replace(/^https?:/, 'webcal:')}>{c.open}</a>
+            <button type="button" className="button" onClick={() => void copy(feed)}>{copied ? c.copied : c.copy}</button>
+            <button type="button" className="button" onClick={() => setFeed(null)}>{t.common.close}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="form">
+          {me.groups.length > 1 && (
+            <label className="field">
+              <span>{c.household}</span>
+              <select value={groupId} onChange={(e) => setGroupId(Number(e.target.value))}>
+                {me.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            </label>
+          )}
+          <div className="button-row mt-0">
+            <button type="button" className="button" disabled={make.isPending} onClick={() => make.mutate()}>{c.create}</button>
+          </div>
+        </div>
+      )}
+      <p className="subtle small">{c.hint}</p>
+      {make.isError && <p className="error" role="alert">{errorText(make.error)}</p>}
+    </section>
+  );
+}
+
 /** Keys for other apps (a start page, a shortcut): read one household's day, nothing else. */
 export function ApiKeys() {
   const t = useT();
@@ -333,6 +406,7 @@ export function ApiKeys() {
                 <span className="meta">
                   {[
                     me.groups.length > 1 && key.group_name,
+                    key.scopes.map((scope) => k.scopes[scope] ?? scope).join(', '),
                     key.last_used_at ? k.lastUsed(f.date(key.last_used_at)) : k.neverUsed,
                     key.expires_at && k.expires(f.date(key.expires_at)),
                   ].filter(Boolean).join(' · ')}
@@ -623,7 +697,7 @@ export function Notifications() {
           )}
           {others > 0 && <p className="subtle small m-0">{n.otherDevices(others)}</p>}
           {(data!.this_device || others > 0) && (
-            <Reminders settings={data!.settings} onChange={(settings, done) => save.mutate(settings, { onSettled: done })} />
+            <Reminders settings={data!.settings} dependants={data!.dependants} onChange={(settings, done) => save.mutate(settings, { onSettled: done })} />
           )}
           {problem && <p className="error" role="alert">{problem}</p>}
           {data!.this_device && (
@@ -640,7 +714,7 @@ export function Notifications() {
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 /** Which reminders, and when. */
-function Reminders({ settings: saved, onChange }: { settings: NotifySettings; onChange: (settings: NotifySettings, done: () => void) => void }) {
+function Reminders({ settings: saved, dependants, onChange }: { settings: NotifySettings; dependants: Dependant[]; onChange: (settings: NotifySettings, done: () => void) => void }) {
   const n = useT().notifications;
   // What was just chosen shows at once, until the server has answered
   const [chosen, setChosen] = useState<NotifySettings | null>(null);
@@ -655,6 +729,8 @@ function Reminders({ settings: saved, onChange }: { settings: NotifySettings; on
       {label}
     </label>
   );
+  // Named with the household only when there is more than one to tell apart
+  const several = new Set(dependants.map((person) => person.group_id)).size > 1;
   const hour = (key: 'digest_hour', label: string, off: boolean) => (
     <label className="field">
       <span>{label}</span>
@@ -670,6 +746,14 @@ function Reminders({ settings: saved, onChange }: { settings: NotifySettings; on
       {check('digest', n.digest)}
       {hour('digest_hour', n.digestHour, !settings.digest)}
       {check('digest_open', n.digestOpen)}
+      {dependants.map((person) => (
+        <label className="check" key={person.user_id}>
+          <input type="checkbox" checked={settings.digest_for.includes(person.user_id)} disabled={!settings.digest}
+            onChange={(e) => change({ ...settings, digest_for: e.target.checked ? [...settings.digest_for, person.user_id] : settings.digest_for.filter((id) => id !== person.user_id) })} />
+          {n.digestFor(several ? `${person.display_name} (${person.group_name})` : person.display_name)}
+        </label>
+      ))}
+      {dependants.length > 0 && <p className="subtle small m-0">{n.digestForHint}</p>}
       {check('assigned', n.assigned)}
     </fieldset>
   );

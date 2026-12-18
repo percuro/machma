@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-rc.7 (2026-12-18)
+
+- **Tasks in your calendar:** in the profile, a person creates an address their calendar app subscribes to. Each of their tasks is an all-day event on the day it is due; what repeats shows its dates for eight weeks, what is done in turns only on their days, and pauses and absences are taken into account. The address contains a key that opens this calendar and nothing else; it is listed with the other keys and revoked there (`GET /api/v1/groups/{id}/tasks.ics`, stable from now on; see [docs/api.md](docs/api.md)).
+- **Also remind me for Emma:** the daily reminder can include what is due for a member without a login, named with the person ("Emma: tidy room"). Chosen per person in the profile; once such a member has a login of their own, they are left out again.
+- **Out of the access log:** the key in a calendar address and the one-time code a login provider sends the browser back with are no longer written to the server's access log.
+- No migration; nothing changes for other apps.
+
 ## 0.1.0-rc.6 (2026-12-18)
 
 - **Pause a task:** from its sheet, for a week, two weeks, a month or until a day of one's choice. While it rests it is not overdue and reminds nobody; it stands in a part of its own (*Paused*), and goes on by itself on the day chosen, without anything to catch up on. *Go on now* ends the pause.

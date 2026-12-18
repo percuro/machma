@@ -8,7 +8,9 @@ from app.models.group import Group
 from app.models.user import User
 
 SCOPE_READ = "read"
-SCOPES = (SCOPE_READ,)
+# Only the owner's tasks as a calendar feed, for a calendar app that keeps its key in the address
+SCOPE_CALENDAR = "calendar"
+SCOPES = (SCOPE_READ, SCOPE_CALENDAR)
 
 
 class ApiToken(Base):

@@ -159,7 +159,7 @@ class SubscriptionTest(PushMixin, unittest.TestCase):
     def test_this_device_and_settings(self):
         state = self.alex.get("/v1/account/notifications").json()
         self.assertEqual((state["this_device"], state["devices"]), (True, 1))
-        defaults = {"digest": True, "digest_hour": 7, "digest_open": True, "assigned": True}
+        defaults = {"digest": True, "digest_hour": 7, "digest_open": True, "assigned": True, "digest_for": []}
         self.assertEqual(state["settings"], defaults)
         # Another login of alex does not receive anything yet
         other = self.env.client("alex")

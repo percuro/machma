@@ -20,7 +20,7 @@ from app.services.task_service import (
     Assignment,
     newly_given,
 )
-from tests.support import accept
+from tests.support import PASSWORD, accept
 from tests.test_push import Device, PushMixin
 
 TODAY = date(2026, 11, 24)
@@ -309,3 +309,85 @@ class NewlyGivenTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DigestForOthersTest(DigestMixin, unittest.TestCase):
+    """A parent is also reminded of what is due for a member without an account."""
+
+    def dependants(self, client) -> list[dict]:
+        return client.get("/v1/account/notifications").json()["dependants"]
+
+    def test_tasks_of_a_child_are_named_with_the_child(self):
+        self.task("Bad putzen", assign_mode="person", assignee_id=self.alex_id)
+        self.task("Zimmer aufräumen", assign_mode="person", assignee_id=self.emma_id)
+        self.task("Zähne", due_on=date(2026, 11, 23), assign_mode="person", assignee_id=self.emma_id)
+        self.task("Tisch decken", rule={"freq": "day"}, assign_mode="rotation", rotation=[self.emma_id, self.sam_id])
+        self.task("Später", due_on=date(2026, 11, 25), assign_mode="person", assignee_id=self.emma_id)
+        self.assertEqual(
+            self.dependants(self.alex),
+            [{"user_id": self.emma_id, "display_name": "Emma", "group_id": self.gid, "group_name": "Test household"}],
+        )
+        self.settings(self.alex, digest_for=[self.emma_id], digest_open=False)
+        self.remind(utc(2026, 11, 24, 6, 0))
+        [message] = self.digests(self.alex_device)
+        # What is overdue first, then today: my own, then hers
+        self.assertEqual(message["title"], "Heute: 4 Aufgaben")
+        self.assertEqual(
+            message["body"], "Emma: Zähne, Bad putzen, Emma: Tisch decken und Emma: Zimmer aufräumen · 1 überfällig"
+        )
+        # Who did not ask hears nothing about her tasks
+        self.assertEqual(self.digests(self.sam_device), [])
+
+    def test_only_the_childs_tasks_are_due(self):
+        self.task("Zimmer aufräumen", assign_mode="person", assignee_id=self.emma_id)
+        self.settings(self.alex, digest_for=[self.emma_id])
+        self.remind(utc(2026, 11, 24, 6, 0))
+        [message] = self.digests(self.alex_device)
+        self.assertEqual((message["title"], message["body"]), ("Heute: 1 Aufgabe", "Emma: Zimmer aufräumen"))
+
+    def test_only_members_without_an_account_of_my_households_can_be_chosen(self):
+        self.env.create_user("kim", display_name="Kim")
+        kim = self.env.client("kim")
+        theirs = kim.post("/v1/groups", json={"name": "Elsewhere"}).json()
+        child = kim.post(f"/v1/groups/{theirs['id']}/members", json={"display_name": "Noa"}).json()
+        noa_id = next(m["user_id"] for m in child["members"] if m["placeholder"])
+        saved = self.alex.put(
+            "/v1/account/notifications", json={"digest_for": [noa_id, self.sam_id, self.emma_id, self.emma_id, 9999]}
+        ).json()
+        self.assertEqual(saved["settings"]["digest_for"], [self.emma_id])
+        self.assertEqual([found["display_name"] for found in self.dependants(kim)], ["Noa"])
+        too_many = self.alex.put("/v1/account/notifications", json={"digest_for": list(range(1, 22))})
+        self.assertEqual(too_many.status_code, 422)
+
+    def test_a_child_with_an_account_of_its_own_is_left_out_again(self):
+        self.task("Zimmer aufräumen", assign_mode="person", assignee_id=self.emma_id)
+        self.settings(self.alex, digest_for=[self.emma_id])
+        link = self.alex.post(f"{self.base}/members/{self.emma_id}/invite").json()
+        emma = self.env.client(None)
+        self.assertEqual(accept(emma, link["url"], username="emma", password=PASSWORD).status_code, 200)
+        state = self.alex.get("/v1/account/notifications").json()
+        self.assertEqual((state["settings"]["digest_for"], state["dependants"]), ([], []))
+        self.assertEqual(self.remind(utc(2026, 11, 24, 6, 0)), [])
+        self.assertEqual(self.digests(self.alex_device), [])
+
+    def test_a_child_who_is_away_and_a_parent_who_is_away(self):
+        self.task("Zimmer aufräumen", assign_mode="person", assignee_id=self.emma_id)
+        self.task("Tisch decken", rule={"freq": "day"}, assign_mode="rotation", rotation=[self.emma_id, self.sam_id])
+        self.settings(self.alex, digest_for=[self.emma_id])
+        # Emma is away: her own task rests, and her turn is Sam's for now
+        away = self.alex.post(
+            f"{self.base}/absences", json={"user_id": self.emma_id, "from_on": "2026-11-24", "to_on": "2026-11-24"}
+        ).json()
+        self.remind(utc(2026, 11, 24, 6, 0))
+        self.assertEqual(self.digests(self.alex_device), [])
+        self.assertEqual([m["body"] for m in self.digests(self.sam_device)], ["Tisch decken"])
+        self.alex.delete(f"{self.base}/absences/{away['id']}")
+        # The parent is away: left in peace, also about the child
+        self.alex.post(
+            f"{self.base}/absences", json={"user_id": self.alex_id, "from_on": "2026-11-25", "to_on": "2026-11-25"}
+        )
+        self.remind(utc(2026, 11, 25, 6, 0))
+        self.assertEqual(self.digests(self.alex_device), [])
+        self.remind(utc(2026, 11, 26, 6, 0))
+        [message] = self.digests(self.alex_device)
+        self.assertEqual(message["body"], "Emma: Tisch decken und Emma: Zimmer aufräumen · 2 überfällig")

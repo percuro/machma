@@ -19,7 +19,8 @@ A small, self-hosted web app for a household's chores: what comes back every day
 - **Search** over all lists, by title and note.
 - **Suggestions to start with:** typical chores with their usual rhythm, taken over with a tap.
 - **Who did what** over the last weeks, as an overview, not a ranking: no points, no streaks.
-- **A reminder on your phone** once a day with what is due, and when someone gives you a task (optional, per person).
+- **A reminder on your phone** once a day with what is due, also for a child without a login if you like, and when someone gives you a task (optional, per person).
+- **Your tasks in your calendar:** an address your calendar app subscribes to, with what repeats eight weeks ahead.
 - **Works without a connection:** tick off on the way, it catches up afterwards; a task done by two people at once is never counted twice.
 - **Households with roles:** every person has their own login; admins invite others with a one-time link. A person can be in several households.
 - **Login through your own provider** (optional): Authelia, Authentik, Pocket ID, Keycloak or any other OpenID Connect provider, next to passwords or instead of them. See [docs/oidc.md](docs/oidc.md).

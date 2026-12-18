@@ -173,6 +173,16 @@ export interface NotifySettings {
   digest_hour: number;
   digest_open: boolean;
   assigned: boolean;
+  /** Members without an account whose tasks the digest names as well */
+  digest_for: number[];
+}
+
+/** A member without an account in one of the account's households */
+export interface Dependant {
+  user_id: number;
+  display_name: string;
+  group_id: number;
+  group_name: string;
 }
 
 export interface NotificationsState {
@@ -180,6 +190,7 @@ export interface NotificationsState {
   /** This login receives push notifications */
   this_device: boolean;
   devices: number;
+  dependants: Dependant[];
 }
 
 /** Security log: logins and changes to accounts */
@@ -315,7 +326,7 @@ export interface ApiKey {
   label: string;
   group_id: number;
   group_name: string;
-  scopes: 'read'[];
+  scopes: ('read' | 'calendar')[];
   created_at: string;
   last_used_at: string | null;
   expires_at: string | null;

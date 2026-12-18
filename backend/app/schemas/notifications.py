@@ -13,6 +13,17 @@ class NotifySettings(BaseModel):
     digest_open: bool = True
     # When someone else gives me a task
     assigned: bool = True
+    # Members without an account (children) whose tasks my digest names as well
+    digest_for: list[int] = Field(default_factory=list, max_length=20)
+
+
+class Dependant(BaseModel):
+    """A member without an account in one of the account's households."""
+
+    user_id: int
+    display_name: str
+    group_id: int
+    group_name: str
 
 
 class NotificationsRead(BaseModel):
@@ -21,6 +32,8 @@ class NotificationsRead(BaseModel):
     this_device: bool
     # Devices of the account that receive them
     devices: int
+    # Whom the digest can also be for
+    dependants: list[Dependant] = Field(default_factory=list)
 
 
 class SubscriptionKeys(BaseModel):

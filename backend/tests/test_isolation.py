@@ -65,6 +65,7 @@ GROUP_ROUTES = [
     ("GET", "/export.json", None),
     ("GET", "/board", None),
     ("GET", "/today", None),
+    ("GET", "/tasks.ics", None),
     ("GET", "/distribution", None),
     ("POST", "/lists", {"name": "x"}),
     ("PUT", "/lists/order", {"list_ids": []}),
