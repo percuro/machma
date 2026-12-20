@@ -34,15 +34,18 @@ The household's number is in the address of the app (`/g/1/…`).
 {
   "date": "2026-12-01",
   "due": [
-    { "title": "Fenster putzen", "list": "Wohnung", "due_on": "2026-11-28", "overdue_days": 3, "turn_name": "Emma" },
-    { "title": "Müll rausbringen", "list": "Wohnung", "due_on": "2026-12-01", "overdue_days": 0, "turn_name": null }
+    { "id": 14, "title": "Fenster putzen", "list": "Wohnung", "due_on": "2026-11-28", "overdue_days": 3, "turn_name": "Emma" },
+    { "id": 3, "title": "Müll rausbringen", "list": "Wohnung", "due_on": "2026-12-01", "overdue_days": 0, "turn_name": null }
   ],
   "more": 0,
-  "done": 2
+  "done": 2,
+  "week": { "done": 9, "total": 14 }
 }
 ```
 
 `turn_name` is whom the task is for now: the person it is assigned to, or whose turn it is when the household takes turns; `null` when anyone can do it. `done` counts the tasks ticked off on that day.
+
+From 0.1.0-rc.8: `id` is the number of the task, for a link to its page in the app (`/g/<household>/tasks/<id>`). `week` is the week of the asked day, Monday to Sunday: `done` is what was ticked off in it so far, `total` is that and what is still due by its Sunday, overdue tasks included. A task that repeats counts once, with its next date; what is paused or rests because of an absence beyond the week is left out, and so is what was skipped.
 
 ## The tasks as a calendar
 

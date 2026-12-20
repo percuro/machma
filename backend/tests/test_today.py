@@ -53,6 +53,36 @@ class TodayTest(TaskTestCase):
         day = self.today()
         self.assertEqual((day["due"], day["done"]), ([], 1))
 
+    def test_tasks_carry_the_number_of_their_page(self):
+        task = self.create(title="Müll", due_on="2026-11-24")
+        day = self.today()
+        self.assertEqual([t["id"] for t in day["due"]], [task["id"]])
+
+    def test_the_week_counts_what_is_done_and_what_is_still_due_by_sunday(self):
+        # The week of the test day: Monday 23 to Sunday 29 November
+        self.assertEqual(self.today()["week"], {"done": 0, "total": 0})
+        self.create(title="Überfällig", due_on="2026-11-20")
+        done = self.create(title="Erledigt", due_on="2026-11-24")
+        self.create(title="Sonntag", due_on="2026-11-29")
+        self.create(title="Nächste Woche", due_on="2026-11-30")
+        self.create(title="Irgendwann")
+        self.act(done, "done")
+        day = self.today()
+        self.assertEqual(day["week"], {"done": 1, "total": 3})
+        self.assertEqual([t["title"] for t in day["due"]], ["Überfällig"])
+        # Tomorrow lies in the same week
+        self.assertEqual(self.today("?date=2026-11-25")["week"], {"done": 1, "total": 3})
+
+    def test_what_is_skipped_or_rests_does_not_count_for_the_week(self):
+        # Skipped: its next date is next week, and a skip is not a tick
+        skipped = self.create(title="Ausgesetzt", due_on="2026-11-24", rule={"freq": "week"})
+        self.act(skipped, "skip")
+        self.assertEqual(self.today()["week"], {"done": 0, "total": 0})
+        # Paused beyond the week: it is not due in it
+        paused = self.create(title="Pausiert", due_on="2026-11-24")
+        self.act(paused, "pause", resume_on="2026-12-10")
+        self.assertEqual(self.today()["week"], {"done": 0, "total": 0})
+
     def test_long_days_are_cut_and_counted(self):
         for number in range(23):
             self.create(title=f"Aufgabe {number}", due_on="2026-11-24")

@@ -12,6 +12,7 @@ from app.models.task import Completion, Task, TaskList
 from app.models.user import User
 from app.services import task_service
 from app.services.access import GroupContext
+from app.services.recurrence import week_start
 from app.services.task_service import assignee_now, resting, shown_of
 
 # Enough for a card; the rest is counted
@@ -34,7 +35,11 @@ def check_day(day: date | None, today: date) -> date:
 
 def day_of(ctx: GroupContext, day: date, today: date) -> dict:
     """Today: what is due or overdue; tomorrow: what falls due tomorrow. With pauses and
-    absences as the app shows them: what rests on that day is left out, dates are the moved ones."""
+    absences as the app shows them: what rests on that day is left out, dates are the moved ones.
+
+    The week around the day (Monday to Sunday): what was ticked off in it, of that and what is
+    still due by its Sunday. What repeats counts once, with its next date."""
+    sunday = week_start(day) + timedelta(days=6)
     candidates = ctx.db.scalars(
         select(Task)
         .join(TaskList, TaskList.id == Task.list_id)
@@ -44,7 +49,7 @@ def day_of(ctx: GroupContext, day: date, today: date) -> dict:
             TaskList.archived_at.is_(None),
             Task.due_on.is_not(None),
             # A rest only ever moves a date later
-            Task.due_on <= day,
+            Task.due_on <= sunday,
         )
         .options(selectinload(Task.rotation))
         .order_by(Task.due_on, TaskList.position, Task.id)
@@ -52,9 +57,13 @@ def day_of(ctx: GroupContext, day: date, today: date) -> dict:
     lists = dict(ctx.db.execute(select(TaskList.id, TaskList.name).where(TaskList.group_id == ctx.group.id)).all())
     here = task_service.presence(ctx, day)
     tasks = []
+    open_this_week = 0
     for task in candidates:
         due_on = shown_of(task, here).due_on
-        if due_on is None or due_on > day or (day != today and due_on != day) or resting(task, here):
+        if due_on is None or due_on > sunday or resting(task, here):
+            continue
+        open_this_week += 1
+        if due_on > day or (day != today and due_on != day):
             continue
         tasks.append((task, due_on))
     # Stable: within a day the order of the lists stays
@@ -66,15 +75,24 @@ def day_of(ctx: GroupContext, day: date, today: date) -> dict:
         if assignees
         else {}
     )
-    done = ctx.db.scalar(
-        select(func.count())
-        .select_from(Completion)
-        .where(Completion.group_id == ctx.group.id, Completion.kind == "done", Completion.done_on == day)
+    done_on = dict(
+        ctx.db.execute(
+            select(Completion.done_on, func.count())
+            .where(
+                Completion.group_id == ctx.group.id,
+                Completion.kind == "done",
+                Completion.done_on >= week_start(day),
+                Completion.done_on <= sunday,
+            )
+            .group_by(Completion.done_on)
+        ).all()
     )
+    done_this_week = sum(done_on.values())
     return {
         "date": day,
         "due": [
             {
+                "id": task.id,
                 "title": task.title,
                 "list": lists[task.list_id],
                 "due_on": due_on,
@@ -84,5 +102,6 @@ def day_of(ctx: GroupContext, day: date, today: date) -> dict:
             for task, due_on, assignee in shown
         ],
         "more": len(tasks) - len(shown),
-        "done": done,
+        "done": done_on.get(day, 0),
+        "week": {"done": done_this_week, "total": done_this_week + open_this_week},
     }

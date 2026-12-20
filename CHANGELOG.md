@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-rc.8 (2026-12-20)
+
+- **The day for other apps names its tasks and counts the week:** in `GET /api/v1/groups/{id}/today`, every task carries its `id`, and `week` says how many tasks were ticked off from Monday to Sunday and of how many (those, and what is still due by Sunday). vorzimma, the household's overview, opens the task itself with the number and shows the week as a row of segments. Only added: keys and answers of earlier versions stay valid. See [docs/api.md](docs/api.md).
+- No migration.
+
 ## 0.1.0-rc.7 (2026-12-18)
 
 - **Tasks in your calendar:** in the profile, a person creates an address their calendar app subscribes to. Each of their tasks is an all-day event on the day it is due; what repeats shows its dates for eight weeks, what is done in turns only on their days, and pauses and absences are taken into account. The address contains a key that opens this calendar and nothing else; it is listed with the other keys and revoked there (`GET /api/v1/groups/{id}/tasks.ics`, stable from now on; see [docs/api.md](docs/api.md)).

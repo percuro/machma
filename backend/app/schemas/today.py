@@ -7,6 +7,8 @@ from pydantic import BaseModel
 
 
 class TodayTask(BaseModel):
+    # Its page in the app: /g/{group}/tasks/{id}
+    id: int
     title: str
     # The name of its list
     list: str
@@ -17,6 +19,15 @@ class TodayTask(BaseModel):
     turn_name: str | None
 
 
+class TodayWeek(BaseModel):
+    """Monday to Sunday around the asked day."""
+
+    # Ticked off in that week so far
+    done: int
+    # Those, and what is still due by its Sunday (overdue included; what repeats counts once, with its next date)
+    total: int
+
+
 class Today(BaseModel):
     date: date
     # Today: what is due today or overdue; tomorrow: what falls due tomorrow. Soonest first
@@ -25,3 +36,4 @@ class Today(BaseModel):
     more: int
     # Tasks ticked off on that day
     done: int
+    week: TodayWeek
