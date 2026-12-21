@@ -258,3 +258,6 @@ button.list-link:focus-visible { outline: 3px solid var(--focus); outline-offset
 /* A notice lays its parts side by side with a width to start from; stacked, that would be their height */
 .key-box > p, .key-box > div { flex: 0 0 auto; }
 .key-box input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-sm); }
+
+/* The sentence below a row of choices keeps its distance */
+.chips + .hint { margin: var(--space-2) 0 0; }

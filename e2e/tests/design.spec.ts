@@ -68,6 +68,8 @@ test('the window title follows the page, the navigation follows the width', asyn
   await page.setViewportSize({ width: 390, height: 800 });
   await open(page, today);
   expect(await position()).toBe('fixed');
+  // Fixed alone is not enough: inside an element with a filter it would hang from that one
+  expect((await navigation.boundingBox())!.y).toBeGreaterThan(600);
   await expect(navigation.getByRole('link')).toHaveText(['Heute', 'Listen', 'Verteilung', 'Haushalt']);
   await expect(navigation.getByRole('link', { name: 'Heute' })).toHaveAttribute('aria-current', 'page');
   await page.setViewportSize({ width: 1000, height: 800 });
