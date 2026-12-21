@@ -26,7 +26,7 @@ from app.schemas.tasks import (
     TaskUpdate,
     VersionWrite,
 )
-from app.schemas.today import Today
+from app.schemas.today import Days, Today
 from app.services import (
     absence_service,
     calendar_service,
@@ -69,6 +69,19 @@ def read_today(
     """The household's day for other apps: what is due (today also what is overdue), whose turn
     it is, and how much was done. Stable; a key with the scope "read" reaches it."""
     return today_service.day_of(ctx, today_service.check_day(day, today), today)
+
+
+@router.get("/{group_id}/days", response_model=Days)
+def read_days(
+    start: date | None = Query(default=None, alias="from", description="Monday of this week by default"),
+    end: date | None = Query(default=None, alias="to", description="Included; six days after `from` by default"),
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+):
+    """Several days of the household (at most 62) for other apps: what was ticked off and what falls
+    due, with the further dates of what repeats. Stable; a key with the scope "read" reaches it."""
+    start, end = today_service.check_range(start, end, today)
+    return today_service.days_of(ctx, start, end, today)
 
 
 @router.get(

@@ -33,6 +33,7 @@ LAST_USED_INTERVAL = timedelta(minutes=5)
 
 TOKEN_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/v1/groups/{group_id}/today"): SCOPE_READ,
+    ("GET", "/v1/groups/{group_id}/days"): SCOPE_READ,
     ("GET", "/v1/groups/{group_id}/tasks.ics"): SCOPE_CALENDAR,
 }
 # A calendar app subscribes to an address and cannot send a header: here, and only here, the key

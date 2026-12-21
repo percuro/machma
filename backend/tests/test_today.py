@@ -14,6 +14,11 @@ class TodayTest(TaskTestCase):
         self.assertEqual(response.status_code, expect, response.text)
         return response.json()
 
+    def days(self, query: str = "", expect: int = 200) -> dict:
+        response = self.alex.get(f"{self.base}/days{query}")
+        self.assertEqual(response.status_code, expect, response.text)
+        return response.json()
+
     def test_due_and_overdue_soonest_first_with_whose_turn(self):
         self.create(title="Fenster", due_on="2026-11-20", assign_mode="person", assignee_id=self.emma_id)
         self.create(title="Bad", due_on="2026-11-24", assign_mode="rotation", rotation=[self.sam_id, self.alex_id])
@@ -88,6 +93,75 @@ class TodayTest(TaskTestCase):
             self.create(title=f"Aufgabe {number}", due_on="2026-11-24")
         day = self.today()
         self.assertEqual((len(day["due"]), day["more"]), (20, 3))
+
+    def test_days_have_a_start_an_end_and_a_limit(self):
+        # The week of the test day, Monday to Sunday
+        week = self.days()
+        self.assertEqual((week["today"], week["start"], week["end"]), ("2026-11-24", "2026-11-23", "2026-11-29"))
+        self.assertEqual(self.days("?from=2026-12-01")["end"], "2026-12-07")
+        self.days("?from=2026-10-01&to=2026-12-01")
+        for query, expected in (
+            ("?from=2026-10-01&to=2026-12-02", "range_too_long"),
+            ("?from=2026-11-24&to=2026-11-23", "invalid_range"),
+        ):
+            self.assertEqual(self.days(query, expect=422)["detail"]["code"], expected)
+
+    def test_days_show_what_was_done_and_what_falls_due(self):
+        done = self.create(title="Erledigt", due_on="2026-11-24")
+        self.act(done, "done")
+        late = self.create(title="Fenster", due_on="2026-11-20", assign_mode="person", assignee_id=self.emma_id)
+        self.create(title="Sonntag", due_on="2026-11-29")
+        self.create(title="Nächste Woche", due_on="2026-11-30")
+        self.create(title="Irgendwann")
+        week = self.days()
+        self.assertEqual(week["done"], [{"day": "2026-11-24", "id": done["id"], "title": "Erledigt", "name": "Alex"}])
+        # An overdue task stands on today and says since when
+        self.assertEqual(
+            [
+                (t["title"], t["day"], t["due_on"], t["overdue_days"], t["turn_name"], t["expected"])
+                for t in week["due"]
+            ],
+            [
+                ("Fenster", "2026-11-24", "2026-11-20", 4, "Emma", False),
+                ("Sonntag", "2026-11-29", "2026-11-29", 0, None, False),
+            ],
+        )
+        self.assertEqual(week["due"][0]["id"], late["id"])
+        # Days that are over: only what was done; days to come: only what falls due
+        past = self.days("?from=2026-11-16&to=2026-11-22")
+        self.assertEqual((past["due"], past["done"]), ([], []))
+        ahead = self.days("?from=2026-11-30&to=2026-12-06")
+        self.assertEqual(([t["title"] for t in ahead["due"]], ahead["done"]), (["Nächste Woche"], []))
+
+    def test_days_show_the_further_dates_of_what_repeats_with_whose_turn(self):
+        self.create(
+            title="Bad",
+            due_on="2026-11-24",
+            rule={"freq": "week"},
+            assign_mode="rotation",
+            rotation=[self.sam_id, self.alex_id],
+        )
+        # Every single day: only the next date, or it would fill the month
+        self.create(title="Katze", due_on="2026-11-24", rule={"freq": "day"})
+        month = self.days("?from=2026-11-23&to=2026-12-08")
+        self.assertEqual(
+            [(t["title"], t["day"], t["turn_name"], t["expected"]) for t in month["due"]],
+            [
+                ("Bad", "2026-11-24", "Sam", False),
+                ("Katze", "2026-11-24", None, False),
+                ("Bad", "2026-12-01", "Alex", True),
+                ("Bad", "2026-12-08", "Sam", True),
+            ],
+        )
+
+    def test_days_leave_out_the_archive_and_what_rests(self):
+        paused = self.create(title="Pausiert", due_on="2026-11-24")
+        self.act(paused, "pause", resume_on="2026-12-10")
+        other = self.alex.post(f"{self.base}/lists", json={"name": "Garten"}).json()
+        self.create(title="Im Archiv", due_on="2026-11-24", list_id=other["id"])
+        self.alex.patch(f"{self.base}/lists/{other['id']}", json={"version": other["version"], "archived": True})
+        self.assertEqual(self.days()["due"], [])
+        self.assertEqual([t["day"] for t in self.days("?from=2026-12-07")["due"]], ["2026-12-10"])
 
 
 if __name__ == "__main__":

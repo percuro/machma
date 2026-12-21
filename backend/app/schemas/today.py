@@ -1,4 +1,4 @@
-"""The day of a household for other apps (GET /groups/{id}/today): stable until 1.0 changes it,
+"""The day of a household for other apps (GET /groups/{id}/today, /days): stable until 1.0 changes it,
 see app/api/contract.py."""
 
 from datetime import date
@@ -37,3 +37,34 @@ class Today(BaseModel):
     # Tasks ticked off on that day
     done: int
     week: TodayWeek
+
+
+class DueTask(TodayTask):
+    # The day it stands on: due_on, or the household's today when it is overdue
+    day: date
+    # False: the task's next date. True: a further date of a task that repeats, if everything before
+    # is done on its day
+    expected: bool
+
+
+class DoneTask(BaseModel):
+    day: date
+    # None: the task was deleted since
+    id: int | None
+    title: str
+    # Whom it counts for; None: someone who is gone
+    name: str | None
+
+
+class Days(BaseModel):
+    """Several days of the household (GET /groups/{id}/days)."""
+
+    # The household's today
+    today: date
+    # The asked days, both included
+    start: date
+    end: date
+    # What falls due, from today on; a task that comes every single day only with its next date
+    due: list[DueTask]
+    # What was ticked off; skipped tasks are not in it
+    done: list[DoneTask]

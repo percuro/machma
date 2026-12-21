@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-rc.9 (2026-12-21)
+
+- **Several days for other apps:** `GET /api/v1/groups/{id}/days?from=&to=` answers for up to 62 days: what was ticked off on each of them, and what falls due, with the further dates of what repeats. vorzimma, the household's overview, shows the week and the month with it. A key that may read can read it as well, also one created before; it sees nothing that every member of the household does not see in the app. Only added: earlier answers stay as they were. See [docs/api.md](docs/api.md).
+- No migration.
+
 ## 0.1.0-rc.8 (2026-12-20)
 
 - **The day for other apps names its tasks and counts the week:** in `GET /api/v1/groups/{id}/today`, every task carries its `id`, and `week` says how many tasks were ticked off from Monday to Sunday and of how many (those, and what is still due by Sunday). vorzimma, the household's overview, opens the task itself with the number and shows the week as a row of segments. Only added: keys and answers of earlier versions stay valid. See [docs/api.md](docs/api.md).
