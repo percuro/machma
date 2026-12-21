@@ -7,7 +7,7 @@ Two people are needed for some steps, or one person with a second device and a s
 ## Installed app
 
 1. **Install:** open the address in Safari, Share → Add to Home Screen. The icon and the name are right; the app opens without Safari's bars and stays logged in after closing it.
-2. **Light and dark:** switch the appearance of the phone. Both are readable; the top bar and the area around the notch follow.
+2. **Light and dark:** switch the appearance of the phone. Both are readable; the top bar and the area around the notch follow. Then choose light and dark in the profile: the choice wins over the phone and is still there after a restart.
 3. **Text size:** Settings → Display → Text Size to the largest step. Today, a list and the task sheet stay usable, nothing is cut off.
 
 ## Every day

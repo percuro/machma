@@ -1,4 +1,4 @@
-"""Keys for other apps: read one household's day, and nothing else."""
+"""Keys for other apps: read one household's day, tick its tasks off with "tick", and nothing else."""
 
 import re
 import unittest
@@ -15,11 +15,6 @@ from tests.support import PASSWORD, GroupSetupMixin
 
 def code(response) -> str:
     return response.json()["detail"]["code"]
-
-
-# No change is reachable with a key, so the CSRF check keeps refusing changes without a browser
-# first; reading routes refuse a key themselves
-REFUSED = ("token_not_allowed", "csrf_rejected")
 
 
 def all_routes() -> set[tuple[str, str]]:
@@ -67,7 +62,7 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
 
     def test_only_listed_routes_are_reachable_with_a_key(self):
         token = self.make()
-        values = {"group_id": self.gid}
+        values = {"group_id": self.gid, "due_on": "2026-11-24"}
         anonymous = self.env.client(None)
         for method, template in sorted(all_routes()):
             path = re.sub(r"\{(\w+)\}", lambda m: str(values.get(m.group(1), 1)), template)
@@ -81,7 +76,21 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
             elif anonymous.request(method, path, json=body).status_code == 401:
                 # Everything else that needs an account stays closed, whatever it is
                 self.assertEqual(response.status_code, 403, (method, template, response.text))
-                self.assertIn(code(response), REFUSED, (method, template))
+                self.assertEqual(code(response), "token_not_allowed", (method, template))
+
+    def test_a_key_that_ticks_reaches_nothing_else_that_changes(self):
+        token = self.make(scopes=["read", "tick"])
+        for method, path in (
+            ("POST", f"{self.base}/tasks"),
+            ("POST", f"{self.base}/tasks/1/done"),
+            ("DELETE", f"{self.base}/tasks/1"),
+            ("POST", f"{self.base}/completions/1/undo"),
+        ):
+            response = self.call(token, method, path, json={})
+            self.assertEqual((response.status_code, code(response)), (403, "token_not_allowed"), path)
+        # Its routes answer: here there is no such task
+        response = self.call(token, "PUT", f"{self.base}/tasks/1/ticks/2026-11-24", json={})
+        self.assertEqual((response.status_code, code(response)), (404, "task_not_found"))
 
     def test_never_the_account_the_household_or_the_keys(self):
         token = self.make()
@@ -99,7 +108,7 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
         ):
             response = self.call(token, method, path, json={})
             self.assertEqual(response.status_code, 403, path)
-            self.assertEqual(code(response), "token_not_allowed" if method == "GET" else "csrf_rejected", path)
+            self.assertEqual(code(response), "token_not_allowed", path)
 
     def test_a_key_reaches_only_its_household(self):
         other = self.alex.post("/v1/groups", json={"name": "Zweiter Haushalt"}).json()
@@ -158,7 +167,13 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
         self.assertEqual(self.call("ak_wrong", "GET", f"{self.base}/today").status_code, 429)
 
     def test_limits_of_creating(self):
-        for fields in ({"scopes": []}, {"scopes": ["admin"]}, {"expires_in_days": 7}, {"label": ""}):
+        for fields in (
+            {"scopes": []},
+            {"scopes": ["admin"]},
+            {"scopes": ["read", "calendar"]},
+            {"expires_in_days": 7},
+            {"label": ""},
+        ):
             with self.subTest(fields=fields):
                 body = {"label": "x", "group_id": self.gid, "scopes": ["read"], **fields}
                 self.assertEqual(self.alex.post("/v1/account/tokens", json=body).status_code, 422)

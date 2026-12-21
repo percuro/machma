@@ -1,4 +1,5 @@
-"""Keys for other apps: a bearer key that reads one household's day for its owner, nothing else.
+"""Keys for other apps: a bearer key that reads one household's day for its owner and, with the
+scope "tick", ticks its tasks off; nothing else.
 
 Deny by default: a key only reaches the routes in TOKEN_ROUTES, with the scope given there, and
 only in its own household. Account, household settings, keys and administration are never
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session
 from starlette.routing import compile_path
 
 from app.errors import AppError
-from app.models.api_token import SCOPE_CALENDAR, SCOPE_READ, SCOPES, ApiToken
+from app.models.api_token import SCOPE_CALENDAR, SCOPE_READ, SCOPE_TICK, SCOPES, ApiToken
 from app.models.group import Membership
 from app.models.user import User
 from app.services import security_log
@@ -35,6 +36,8 @@ TOKEN_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/v1/groups/{group_id}/today"): SCOPE_READ,
     ("GET", "/v1/groups/{group_id}/days"): SCOPE_READ,
     ("GET", "/v1/groups/{group_id}/tasks.ics"): SCOPE_CALENDAR,
+    ("PUT", "/v1/groups/{group_id}/tasks/{task_id}/ticks/{due_on}"): SCOPE_TICK,
+    ("DELETE", "/v1/groups/{group_id}/tasks/{task_id}/ticks/{due_on}"): SCOPE_TICK,
 }
 # A calendar app subscribes to an address and cannot send a header: here, and only here, the key
 # may come as ?key=. Such an address ends up in the calendar app and in the logs of proxies, which

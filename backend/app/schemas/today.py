@@ -1,5 +1,5 @@
-"""The day of a household for other apps (GET /groups/{id}/today, /days): stable until 1.0 changes it,
-see app/api/contract.py."""
+"""The day of a household for other apps (GET /groups/{id}/today, /days, and
+/tasks/{task}/ticks/{date}): stable until 1.0 changes it, see app/api/contract.py."""
 
 from datetime import date
 
@@ -17,6 +17,11 @@ class TodayTask(BaseModel):
     overdue_days: int
     # Whom it is for now: the person or whose turn it is; None = anyone
     turn_name: str | None
+
+
+class Person(BaseModel):
+    id: int
+    name: str
 
 
 class TodayWeek(BaseModel):
@@ -37,6 +42,8 @@ class Today(BaseModel):
     # Tasks ticked off on that day
     done: int
     week: TodayWeek
+    # The members, in the order of the household: whom a tick can count for
+    people: list[Person]
 
 
 class DueTask(TodayTask):
@@ -68,3 +75,18 @@ class Days(BaseModel):
     due: list[DueTask]
     # What was ticked off; skipped tasks are not in it
     done: list[DoneTask]
+
+
+class TickWrite(BaseModel):
+    # Whom it counts for; left out: whom the task is for, or whose turn it is
+    done_by: int | None = None
+
+
+class TickRead(BaseModel):
+    """A task's date as it stands now (PUT and DELETE /groups/{id}/tasks/{task}/ticks/{date})."""
+
+    id: int
+    due_on: date
+    done: bool
+    # Whom it counts for; None: not done, or someone who is gone
+    name: str | None

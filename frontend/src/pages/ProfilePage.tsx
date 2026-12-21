@@ -13,6 +13,7 @@ import { ApiKeys, CalendarFeed, ChangePassword, DeleteAccount, Devices, EmailAdd
 import { useCallbackParams } from '../hooks/useCallbackParams';
 import { useOidcLabel } from '../hooks/useOidcLabel';
 import { callbackErrorText } from '../lib/oidc';
+import { AppearanceChoice } from '../components/AppearanceChoice';
 import { LegalLinks } from '../components/LegalLinks';
 import { OwnSecurityLog } from './SecurityLog';
 
@@ -37,6 +38,7 @@ export function ProfilePage() {
         <p className="error" role="alert">{callbackErrorText(callback.error)}</p>
       )}
       <ProfileForm me={me} />
+      <AppearanceChoice title={t.profile.appearance} hint={t.profile.appearanceHint} options={t.profile.appearances} />
       {me.groups.length > 0 && (
         <section>
           <h2>{t.profile.households}</h2>

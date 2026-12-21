@@ -26,7 +26,7 @@ from app.schemas.tasks import (
     TaskUpdate,
     VersionWrite,
 )
-from app.schemas.today import Days, Today
+from app.schemas.today import Days, TickRead, TickWrite, Today
 from app.services import (
     absence_service,
     calendar_service,
@@ -177,6 +177,31 @@ def done(
 ):
     """Ticks the task off for the person it counts for (default: whom it is for, or whoever taps)."""
     return completion_service.done(ctx, task_id, data, today, key)
+
+
+@router.put("/{group_id}/tasks/{task_id}/ticks/{due_on}", response_model=TickRead)
+def set_tick(
+    task_id: int,
+    due_on: date,
+    data: TickWrite,
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+):
+    """For other apps: the task that is due (or overdue since) this day is done. Sent twice it stays
+    done once. Stable; a key with the scope "tick" reaches it."""
+    return completion_service.set_ticked(ctx, task_id, due_on, data.done_by, today)
+
+
+@router.delete("/{group_id}/tasks/{task_id}/ticks/{due_on}", response_model=TickRead)
+def clear_tick(
+    task_id: int,
+    due_on: date,
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+):
+    """For other apps: takes a tick of today back, as long as nothing changed the task since.
+    Stable; a key with the scope "tick" reaches it."""
+    return completion_service.clear_ticked(ctx, task_id, due_on, today)
 
 
 @router.post("/{group_id}/tasks/{task_id}/skip", response_model=TaskActionRead)

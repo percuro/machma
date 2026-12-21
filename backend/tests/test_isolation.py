@@ -32,6 +32,8 @@ ROUTES = {
     ("DELETE", "/v1/groups/{group_id}/tasks/{task_id}"): (404, None),
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/done"): (404, {"version": 2}),
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/skip"): (404, {"version": 2}),
+    ("PUT", "/v1/groups/{group_id}/tasks/{task_id}/ticks/{due_on}"): (404, {}),
+    ("DELETE", "/v1/groups/{group_id}/tasks/{task_id}/ticks/{due_on}"): (404, None),
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/postpone"): (404, {"version": 2, "due_on": "2030-01-01"}),
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/pause"): (404, {"version": 2, "resume_on": "2030-01-01"}),
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/reopen"): (404, {"version": 2}),
@@ -132,6 +134,7 @@ class IsolationTest(unittest.TestCase):
             "completion_id": done.json()["completion"]["id"],
             "absence_id": away.json()["id"],
             "user_id": carl_id,
+            "due_on": "2026-11-24",
             "session_id": self.bert.get("/v1/account/sessions").json()[0]["id"],
             "invitation_id": self.anna.post("/v1/admin/invitations", json={}).json()["id"],
             "token_id": self.bert.post(

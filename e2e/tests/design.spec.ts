@@ -87,3 +87,40 @@ test('a household opens with what is due; an unknown one says so', async ({ page
   await page.getByRole('link', { name: 'Zur Startseite' }).click();
   await expect(page).toHaveURL(new RegExp(`${today}$`));
 });
+
+test('light or dark is chosen in the profile, for this device', async ({ page }) => {
+  await createHousehold(page.request);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await open(page, '/profile');
+  const background = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  const light = await background();
+  const choice = page.getByRole('region', { name: 'Darstellung' });
+  await choice.getByRole('button', { name: 'Dunkel' }).click();
+  await expect.poll(background).not.toBe(light);
+  await page.reload();
+  await expect.poll(background).not.toBe(light);
+  await choice.getByRole('button', { name: 'Wie das Gerät' }).click();
+  await expect.poll(background).toBe(light);
+});
+
+// E2E_SHOTS=<folder>: pictures of every page, to look at by hand
+test('pictures of every page', async ({ page }) => {
+  const folder = process.env.E2E_SHOTS;
+  test.skip(!folder, 'E2E_SHOTS is not set');
+  test.setTimeout(150_000);
+  const pages = await pagesOf(page);
+  for (const [name, width, colorScheme] of [['phone-light', 390, 'light'], ['phone-dark', 390, 'dark'], ['wide-light', 1100, 'light']] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width, height: 900 });
+    for (const [index, path] of [...pages, `${pages[0]}?tab=week`].entries()) {
+      await open(page, path);
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: `${folder}/${index}-${name}.png`, fullPage: true });
+    }
+    await open(page, pages[0]);
+    await page.getByRole('button', { name: /^Bad putzen/ }).first().click();
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${folder}/sheet-${name}.png` });
+    await page.keyboard.press('Escape');
+  }
+});

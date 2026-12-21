@@ -40,6 +40,15 @@
   --feature-danger: #ffc9bd;
   --feature-focus: #ffffff;
 
+  --lit-1: #15757e;
+  --lit-2: #0a4c53;
+  --on-lit: #ffffff;
+  --mark-1: #0e5c63;
+  --mark-2: #8a5a10;
+  --glass-1: #ffffff;
+  --glass-2: #faf9f5;
+  --sun: #f0cf8c;
+
   --plus: #2f6634;
   --minus: #a8321f;
   --danger: #a8321f;
@@ -63,7 +72,7 @@
   --radius-field: 0.5rem;
   --radius-pill: 999px;
   /* The system face, set at weight 650 by app.css; no web font */
-  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-ui);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -100,6 +109,15 @@
     --on-feature-fill: #0a2f33;
     --feature-danger: #ffb4a6;
     --feature-focus: #8cb6ff;
+
+    --lit-1: #a5e6df;
+    --lit-2: #5fbdb9;
+    --on-lit: #062a2d;
+    --mark-1: #80d0cc;
+    --mark-2: #f2d79e;
+    --glass-1: #1a2627;
+    --glass-2: #121b1c;
+    --sun: #a8dcd4;
 
     --plus: #9ccf8a;
     --minus: #ff9a85;

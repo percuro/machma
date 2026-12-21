@@ -22,6 +22,7 @@ from sqlalchemy import func, select
 from app.errors import AppError
 from app.models.group import Membership
 from app.models.task import ASSIGN_ROTATION, KIND_DONE, KIND_SKIPPED, Completion, Task
+from app.models.user import User
 from app.schemas.tasks import DoneWrite, PauseWrite, PostponeWrite, SkipWrite
 from app.services import audit_service, idempotency, recurrence, task_service
 from app.services.access import GroupContext
@@ -265,6 +266,58 @@ def undo(ctx: GroupContext, completion_id: int, today: date) -> dict:
     ctx.db.delete(completion)
     ctx.db.commit()
     return _result(ctx, task.id, today, None)
+
+
+# --- For other apps: the state of a date, not a step -------------------------------------------
+
+
+def _tick_read(ctx: GroupContext, task_id: int, due_on: date, completion: Completion | None) -> dict:
+    person = ctx.db.get(User, completion.done_by) if completion and completion.done_by else None
+    return {"id": task_id, "due_on": due_on, "done": completion is not None, "name": person and person.display_name}
+
+
+def _is_due(ctx: GroupContext, task: Task, due_on: date, today: date) -> bool:
+    return task.closed_at is None and shown_of(task, task_service.presence(ctx, today)).due_on == due_on
+
+
+def _ticked(ctx: GroupContext, task: Task, due_on: date) -> Completion | None:
+    """The latest entry of the task, if it is the tick of this date."""
+    entry = latest(ctx, task.id)
+    return entry if entry and entry.kind == KIND_DONE and entry.occurrence == due_on else None
+
+
+def set_ticked(ctx: GroupContext, task_id: int, due_on: date, done_by: int | None, today: date) -> dict:
+    """That the task due on this day is done, sent by another app with a key. Sent twice, or after
+    someone ticked it off in the app, it changes nothing and answers with whom it counts for.
+
+    Only what is due today or overdue; and only with a person, since the key's owner is not
+    necessarily who did it."""
+    task = get_task(ctx, task_id)
+    if not _is_due(ctx, task, due_on, today):
+        if (entry := _ticked(ctx, task, due_on)) is not None:
+            return _tick_read(ctx, task_id, due_on, entry)
+        raise changed_elsewhere(task.version, last_completion=None)
+    if due_on > today:
+        raise AppError(status.HTTP_409_CONFLICT, "not_due_yet", "This task is not due yet")
+    if done_by is None and assignee_now(task, task_service.presence(ctx, today)) is None:
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "person_missing", "Anyone can do this task: say who it counts for"
+        )
+    done(ctx, task_id, DoneWrite(version=task.version, done_by=done_by), today)
+    return _tick_read(ctx, task_id, due_on, latest(ctx, task_id))
+
+
+def clear_ticked(ctx: GroupContext, task_id: int, due_on: date, today: date) -> dict:
+    """Takes today's tick of this date back, whoever made it; without one nothing changes."""
+    task = get_task(ctx, task_id)
+    if not _is_due(ctx, task, due_on, today):
+        entry = _ticked(ctx, task, due_on)
+        if entry is None or entry.done_on != today:
+            raise AppError(
+                status.HTTP_409_CONFLICT, "undo_too_late", "The task has changed since; undo is no longer possible"
+            )
+        undo(ctx, entry.id, today)
+    return _tick_read(ctx, task_id, due_on, None)
 
 
 def history(ctx: GroupContext, task_id: int) -> list[dict]:

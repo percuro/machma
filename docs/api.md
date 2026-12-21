@@ -1,17 +1,18 @@
 # Keys for other apps
 
-Other apps can read a household's day with a key: a start page for the household such as vorzimma, Home Assistant or a shortcut shows what is due today or this week and whose turn it is. A key can do nothing else. It cannot log in, tick anything off, change tasks or lists, see the account or the household's settings, or create other keys.
+Other apps can read a household's day with a key: a start page for the household such as vorzimma, Home Assistant or a shortcut shows what is due today or this week and whose turn it is, and, if the key may, ticks it off. A key can do nothing else. It cannot log in, change tasks or lists, see the account or the household's settings, or create other keys.
 
 ## Creating a key
 
-In the profile, under **Keys for other apps**: give it a name ("Start page"), choose the household and how long it is valid (30, 90 or 365 days, or until revoked). The key is shown once; copy it into the other app. The server keeps only a hash of it.
+In the profile, under **Keys for other apps**: give it a name ("Start page"), choose the household, whether it may also tick off, and how long it is valid (30, 90 or 365 days, or until revoked). The key is shown once; copy it into the other app. The server keeps only a hash of it.
 
 | May | Allows |
 |---|---|
 | read | `GET /api/v1/groups/{id}/today`, `GET /api/v1/groups/{id}/days` |
+| tick | `PUT` and `DELETE /api/v1/groups/{id}/tasks/{task}/ticks/{date}` (see [Ticking off](#ticking-off), from 0.1.0-rc.10) |
 | calendar | `GET /api/v1/groups/{id}/tasks.ics` (see [The tasks as a calendar](#the-tasks-as-a-calendar)) |
 
-A key has one of the two.
+A key has **read**, **read** and **tick**, or **calendar** alone. What a key may do is fixed when it is created: for more, create a new one and revoke the old one.
 
 A key belongs to its person and one household. When the person leaves the household, is deactivated or deletes the account, the key stops working. Revoking it in the profile takes effect at once. The profile lists when each key was used last; creating and revoking appear in the person's security log, and a wrong key appears among the failed attempts of the instance.
 
@@ -39,13 +40,36 @@ The household's number is in the address of the app (`/g/1/…`).
   ],
   "more": 0,
   "done": 2,
-  "week": { "done": 9, "total": 14 }
+  "week": { "done": 9, "total": 14 },
+  "people": [{ "id": 1, "name": "Anna" }, { "id": 2, "name": "Emma" }]
 }
 ```
 
 `turn_name` is whom the task is for now: the person it is assigned to, or whose turn it is when the household takes turns; `null` when anyone can do it. `done` counts the tasks ticked off on that day.
 
 From 0.1.0-rc.8: `id` is the number of the task, for a link to its page in the app (`/g/<household>/tasks/<id>`). `week` is the week of the asked day, Monday to Sunday: `done` is what was ticked off in it so far, `total` is that and what is still due by its Sunday, overdue tasks included. A task that repeats counts once, with its next date; what is paused or rests because of an absence beyond the week is left out, and so is what was skipped.
+
+From 0.1.0-rc.10: `people` are the members of the household, whom a tick can count for.
+
+## Ticking off
+
+From 0.1.0-rc.10, with a key that has **tick**:
+
+```sh
+curl -X PUT -H "Authorization: Bearer ak_…" -H "Content-Type: application/json" -d '{"done_by": 2}' \
+  https://chores.example.org/api/v1/groups/1/tasks/14/ticks/2026-11-28
+```
+
+```json
+{ "id": 14, "due_on": "2026-11-28", "done": true, "name": "Emma" }
+```
+
+The address names the task and its `due_on` from `/today`: "the task that was due on this day is done". It is a state, not a step: sent twice, or after someone ticked it off in the app, it counts once, and the answer says for whom.
+
+- `done_by` is a person from `people`. Without it the tick counts for whom the task is for, or whose turn it is (`{}` as the body). A task open to anyone needs the person: the owner of the key is not necessarily who did it.
+- It counts for today. Only what is due today or overdue can be ticked off.
+- `DELETE` on the same address takes a tick made today back, whoever made it, as long as nothing changed the task since. Without a tick it changes nothing.
+- The log of the app names the owner of the key as the one who entered it.
 
 ## Several days at once
 
@@ -82,7 +106,7 @@ https://chores.example.org/api/v1/groups/1/tasks.ics?key=ak_…&lang=en
 
 ## Stability
 
-`GET /health`, `GET …/today`, `GET …/days` and `GET …/tasks.ics` are stable: fields are only added, never removed or changed, and a test compares them with the first release on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
+`GET /health`, `GET …/today`, `GET …/days`, `PUT` and `DELETE …/ticks/{date}` and `GET …/tasks.ics` are stable: fields are only added, never removed or changed, and a test compares them with the first release on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
 
 ## Errors
 
@@ -95,6 +119,12 @@ Errors come as `{"detail": {"code": "…", "params": {…}, "message": "…"}}`.
 | 403 | `token_missing_scope` | The key may not do this (`params.scope`) |
 | 403 | `token_other_group` | The key is for another household |
 | 404 | `group_not_found` | The person is not (any more) in this household |
+| 404 | `task_not_found` | There is no such task (any more) |
+| 409 | `changed_elsewhere` | The task is not due on this day (any more): read the day again |
+| 409 | `not_due_yet` | The task is due later |
+| 409 | `undo_too_late` | The task changed since the tick, or the tick was not made today |
+| 422 | `person_missing` | Anyone can do the task: send `done_by` |
+| 422 | `not_a_member` | `done_by` is not in the household |
 | 422 | `date_out_of_range` | `date` is neither today nor tomorrow (`params.today`) |
 | 422 | `invalid_range` | `to` is before `from` |
 | 422 | `range_too_long` | More than 62 days at once |

@@ -1,7 +1,8 @@
-import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { loadChunk } from '../app/lazy';
 import { CreditSheet } from '../components/CreditSheet';
+import { DayTiles } from '../components/DayTiles';
 import { DoneToday } from '../components/DoneToday';
 import { PlusIcon } from '../components/Icons';
 import { queryState } from '../components/queryState';
@@ -22,6 +23,7 @@ import { doneToday } from '../lib/done-today';
 import { readTodayFilter, writeTodayFilter } from '../lib/storage';
 import { byDue, shown, type Filter } from '../lib/tasks';
 import type { Task } from '../lib/types';
+import { weekSoFar } from '../lib/week-so-far';
 
 const SECTIONS = ['overdue', 'today', 'soon'] as const;
 const VIEWS = ['today', 'week'] as const;
@@ -42,6 +44,7 @@ export function TodayPage() {
   const [suggesting, setSuggesting] = useState(false);
   const [showPaused, setShowPaused] = useState(false);
   const format = useFormat();
+  const [, setParams] = useSearchParams();
   const state = queryState([b.query], !!b.board);
 
   const choose = (value: Filter) => {
@@ -59,6 +62,10 @@ export function TodayPage() {
     () => doneToday(b.board?.recent ?? [], b.pending, b.board?.tasks ?? [], b.today, filter, me.id),
     [b.board, b.pending, b.today, filter, me.id],
   );
+  const week = useMemo(
+    () => weekSoFar(b.board?.recent ?? [], b.pending, b.board?.tasks ?? [], b.today, filter, me.id),
+    [b.board, b.pending, b.today, filter, me.id],
+  );
   // How far the day is: what counted as done against what is still due today or overdue
   const ticked = done.filter((entry) => entry.kind === 'done').length;
   const left = sections[0][1].length + sections[1][1].length;
@@ -66,7 +73,10 @@ export function TodayPage() {
   return (
     <>
       <div className="head-row">
-        <h1>{t.today.title}</h1>
+        <div className="grow">
+          <h1>{t.today.title}</h1>
+          {b.today && <p className="subtle">{format.long(b.today)}</p>}
+        </div>
         {!noList && (
           <Link className="button small" to={`/g/${gid}/tasks/new`}>
             <PlusIcon />
@@ -115,13 +125,8 @@ export function TodayPage() {
                             <Link to={`/g/${gid}/household#away`}>{t.today.awayChange}</Link>
                           </p>
                         )}
-                        {ticked > 0 && (
-                          <p className="day-progress">
-                            <span>{left === 0 ? t.today.allDone : t.today.progress(ticked, ticked + left)}</span>
-                            <span className="bar" aria-hidden="true">
-                              <i style={{ '--share': `${Math.round((ticked / (ticked + left)) * 100)}%` } as CSSProperties} />
-                            </span>
-                          </p>
+                        {!away && (ticked > 0 || left > 0 || week.some((day) => day.all > 0)) && (
+                          <DayTiles done={ticked} left={left} overdue={sections[0][1].length} week={week} today={b.today} onWeek={() => setParams({ tab: 'week' }, { replace: true })} />
                         )}
                         {sections.every(([, items]) => items.length === 0) && !(ticked > 0 && left === 0) && !away && <p className="empty">{empty}</p>}
                         {sections.map(([status, items]) =>

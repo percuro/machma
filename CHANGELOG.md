@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-rc.10 (2026-12-22)
+
+- **A new look:** panes of glass with an edge of light, a bar that floats above the lower edge of the screen, and sheets that follow the finger and are pulled down to close. In light and in dark, each worked out for itself; the typeface is Instrument Sans, delivered by the app itself.
+- **Light, dark or like the device:** chosen in the profile, for this device.
+- **Today shows how far it is:** two tiles, today as a row of segments and this week as one small column per day. A tap on the week opens it.
+- **Ticking off from another app:** a key may now also tick off, when that is chosen as it is created (*May also tick off*). With it, vorzimma marks a task of the household as done and takes it back: `PUT` and `DELETE /api/v1/groups/{id}/tasks/{task}/ticks/{due_on}`. It counts for whose turn it is, or for the member named; one date counts once, however often it is sent. Keys created before keep reading only. `/today` also names the members a tick can count for (`people`). See [docs/api.md](docs/api.md).
+- No migration.
+
 ## 0.1.0-rc.9 (2026-12-21)
 
 - **Several days for other apps:** `GET /api/v1/groups/{id}/days?from=&to=` answers for up to 62 days: what was ticked off on each of them, and what falls due, with the further dates of what repeats. vorzimma, the household's overview, shows the week and the month with it. A key that may read can read it as well, also one created before; it sees nothing that every member of the household does not see in the app. Only added: earlier answers stay as they were. See [docs/api.md](docs/api.md).

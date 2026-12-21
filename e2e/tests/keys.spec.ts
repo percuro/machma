@@ -1,6 +1,36 @@
 import { expect, request as newRequest, test } from '@playwright/test';
 import { axeViolations, confirmDialog, createHousehold, createList, createTask, householdToday, uniqueName } from './helpers';
 
+test('a key that may tick off sets the state of a task from outside, and the app shows it', async ({ page, request, baseURL }) => {
+  const { group, me } = await createHousehold(request);
+  const today = await householdToday(request, group.id);
+  const list = await createList(request, group.id, 'Wohnung');
+  const task = await createTask(request, group.id, { list_id: list.id, title: 'Müll raus', due_on: today, assign_mode: 'person', assignee_id: me });
+
+  await page.goto('/profile');
+  const section = page.getByRole('region', { name: 'Schlüssel für andere Apps' });
+  await section.getByText('Neuen Schlüssel erstellen').click();
+  await section.getByLabel('Wofür?').fill(uniqueName('Startseite'));
+  if (await section.getByLabel('Haushalt').count()) await section.getByLabel('Haushalt').selectOption({ label: group.name });
+  await section.getByLabel('Darf auch abhaken').check();
+  await section.getByRole('button', { name: 'Schlüssel erstellen' }).click();
+  const key = await section.getByLabel('Der neue Schlüssel').inputValue();
+  await expect(section.getByRole('listitem').first()).toContainText('liest die Aufgaben, hakt ab');
+
+  const otherApp = await newRequest.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { Authorization: `Bearer ${key}` } });
+  const address = `/api/v1/groups/${group.id}/tasks/${task.id}/ticks/${today}`;
+  for (let time = 0; time < 2; time += 1) {
+    const answer = await otherApp.put(address, { data: {} });
+    expect(await answer.json()).toMatchObject({ done: true, name: group.members[0].display_name });
+  }
+  await page.goto(`/g/${group.id}/today`);
+  await expect(page.getByRole('region', { name: /^Heute erledigt 1$/ })).toContainText('Müll raus');
+  expect((await otherApp.delete(address)).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole('region', { name: /^Heute 1$/ })).toContainText('Müll raus');
+  await otherApp.dispose();
+});
+
 test('a key for another app reads what is due today, and nothing after it is revoked', async ({ page, request, baseURL }) => {
   const { group } = await createHousehold(request);
   const today = await householdToday(request, group.id);

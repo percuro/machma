@@ -51,6 +51,7 @@ from app.services.recurrence import Rule, RuleError, State
 # Closed one-off tasks stay on the board this long, so they can be seen and opened again
 CLOSED_VISIBLE = timedelta(days=3)
 RECENT = 30
+RECENT_WEEK = 300
 # An absence that ended longer ago than this no longer moves anything
 ABSENCES_KEPT = timedelta(days=400)
 
@@ -330,8 +331,11 @@ def board(ctx: GroupContext, today: date) -> dict:
         select(Completion)
         .where(Completion.group_id == ctx.group.id)
         .order_by(Completion.done_at.desc(), Completion.id.desc())
-        .limit(RECENT)
+        .limit(RECENT_WEEK)
     ).all()
+    # The latest ones, and all of this week: Today counts them
+    monday = recurrence.week_start(today)
+    recent = [row for index, row in enumerate(recent) if index < RECENT or row.done_on >= monday]
     return {
         "today": today,
         "lists": [list_read(task_list) for task_list in lists],

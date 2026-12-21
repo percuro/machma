@@ -10,12 +10,14 @@ from app.models.user import User
 SCOPE_READ = "read"
 # Only the owner's tasks as a calendar feed, for a calendar app that keeps its key in the address
 SCOPE_CALENDAR = "calendar"
-SCOPES = (SCOPE_READ, SCOPE_CALENDAR)
+# Reading, and saying that a task of today was done (completion_service.set_ticked)
+SCOPE_TICK = "tick"
+SCOPES = (SCOPE_READ, SCOPE_TICK, SCOPE_CALENDAR)
 
 
 class ApiToken(Base):
     """A key for another app (a start page, a shortcut): reads one household's day for its owner,
-    nothing else (see token_service). Only its hash is stored."""
+    and with "tick" ticks its tasks off; nothing else (see token_service). Only its hash is stored."""
 
     __tablename__ = "api_tokens"
 
@@ -25,7 +27,7 @@ class ApiToken(Base):
     group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
     label: Mapped[str] = mapped_column(String(80), nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
-    # Comma-separated; only "read" so far
+    # Comma-separated
     scopes: Mapped[str] = mapped_column(String(32), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

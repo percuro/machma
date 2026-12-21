@@ -7,6 +7,7 @@ import type { Member, Task } from '../lib/types';
 import { Avatar } from './Avatar';
 import { DueLeaf } from './DueLeaf';
 import { CheckIcon, RepeatIcon } from './Icons';
+import { sparks } from '../lib/touch';
 
 interface MetaProps {
   task: Task;
@@ -89,7 +90,10 @@ export function TaskRow({ task, gid, me, today, members, listName, onTick, onOpe
         className="tick-button"
         aria-pressed={closed}
         aria-label={closed ? t.tasks.reopen(task.title) : forOther ? t.tasks.tickFor(task.title, forOther) : t.tasks.tick(task.title)}
-        onClick={() => onTick(task)}
+        onClick={(event) => {
+          if (!closed) sparks(event.currentTarget);
+          onTick(task);
+        }}
       >
         <CheckIcon />
       </button>

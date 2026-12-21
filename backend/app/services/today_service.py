@@ -1,5 +1,5 @@
-"""The day of a household for other apps, such as a start page: read only, a key with "read"
-reaches it (token_service.TOKEN_ROUTES)."""
+"""The day of a household for other apps, such as a start page: a key with
+"read" reaches it (token_service.TOKEN_ROUTES)."""
 
 from datetime import date, timedelta
 
@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.errors import AppError
+from app.models.group import Membership
 from app.models.task import Completion, Task, TaskList
 from app.models.user import User
 from app.services import calendar_service, task_service
@@ -171,6 +172,12 @@ def day_of(ctx: GroupContext, day: date, today: date) -> dict:
         ).all()
     )
     done_this_week = sum(done_on.values())
+    people = ctx.db.execute(
+        select(User.id, User.display_name)
+        .join(Membership, Membership.user_id == User.id)
+        .where(Membership.group_id == ctx.group.id, Membership.active.is_(True))
+        .order_by(Membership.created_at, Membership.id)
+    ).all()
     return {
         "date": day,
         "due": [
@@ -187,4 +194,5 @@ def day_of(ctx: GroupContext, day: date, today: date) -> dict:
         "more": len(tasks) - len(shown),
         "done": done_on.get(day, 0),
         "week": {"done": done_this_week, "total": done_this_week + open_this_week},
+        "people": [{"id": person, "name": name} for person, name in people],
     }

@@ -326,7 +326,7 @@ export function CalendarFeed() {
   );
 }
 
-/** Keys for other apps (a start page, a shortcut): read one household's day, nothing else. */
+/** Keys for other apps (a start page, a shortcut): read one household's day, tick off if allowed, nothing else. */
 export function ApiKeys() {
   const t = useT();
   const k = t.apiKeys;
@@ -338,6 +338,7 @@ export function ApiKeys() {
   const [label, setLabel] = useState('');
   const [groupId, setGroupId] = useState(me.groups[0]?.id ?? 0);
   const [expiry, setExpiry] = useState('');
+  const [mayTick, setMayTick] = useState(false);
   const [created, setCreated] = useState<ApiKeyCreated | null>(null);
   const [copied, setCopied] = useState(false);
   const create = useMutation({
@@ -347,7 +348,7 @@ export function ApiKeys() {
         body: JSON.stringify({
           label: label.trim(),
           group_id: groupId,
-          scopes: ['read'],
+          scopes: mayTick ? ['read', 'tick'] : ['read'],
           expires_in_days: expiry ? Number(expiry) : null,
         }),
       }),
@@ -435,6 +436,10 @@ export function ApiKeys() {
             <p className="subtle small m-0">{k.household}: {groupName(groupId)}</p>
           )}
           <p className="subtle small m-0">{k.mayRead}</p>
+          <label className="check">
+            <input type="checkbox" checked={mayTick} onChange={(e) => setMayTick(e.target.checked)} />
+            <span>{k.mayTick}<span className="hint">{k.mayTickHint}</span></span>
+          </label>
           <label className="field">
             <span>{k.validity}</span>
             <select value={expiry} onChange={(e) => setExpiry(e.target.value)}>

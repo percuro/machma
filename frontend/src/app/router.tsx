@@ -4,14 +4,12 @@ import { HouseholdFrame } from '../components/HouseholdFrame';
 import { Loading, PageFailed } from '../components/Status';
 import { StartPage } from '../pages/StartPage';
 import { TodayPage } from '../pages/TodayPage';
-import { ListsPage } from '../pages/ListsPage';
-import { ListPage } from '../pages/ListPage';
 import { lazyPage } from './lazy';
 import { takeEntryMarks } from '../lib/entry';
 
-// The start, today and the lists are what people open most, so they are in the
-// main chunk. Every other page is its own chunk, loaded on first use; the service worker
-// precaches all of them, so the app works offline as before.
+// The start and today are what people open first, so they are in the main chunk. Every other page
+// is its own chunk, loaded on first use; the service worker precaches all of them, so the app works
+// offline as before.
 const page = {
   invite: lazyPage(() => import('../pages/InvitePage'), (m) => m.InvitePage),
   register: lazyPage(() => import('../pages/RegisterPage'), (m) => m.RegisterPage),
@@ -19,6 +17,8 @@ const page = {
   profile: lazyPage(() => import('../pages/ProfilePage'), (m) => m.ProfilePage),
   admin: lazyPage(() => import('../pages/AdminPage'), (m) => m.AdminPage),
   household: lazyPage(() => import('../pages/GroupPage'), (m) => m.GroupPage),
+  lists: lazyPage(() => import('../pages/ListsPage'), (m) => m.ListsPage),
+  list: lazyPage(() => import('../pages/ListPage'), (m) => m.ListPage),
   task: lazyPage(() => import('../pages/TaskPage'), (m) => m.TaskPage),
   distribution: lazyPage(() => import('../pages/DistributionPage'), (m) => m.DistributionPage),
 };
@@ -52,8 +52,8 @@ export const router = createBrowserRouter([
               // A household opens with what is due
               { index: true, element: <Navigate to="today" replace /> },
               { path: 'today', element: <TodayPage /> },
-              { path: 'lists', element: <ListsPage /> },
-              { path: 'lists/:listId', element: <ListPage /> },
+              { path: 'lists', lazy: page.lists },
+              { path: 'lists/:listId', lazy: page.list },
               { path: 'tasks/new', lazy: page.task },
               { path: 'tasks/:taskId', lazy: page.task },
               { path: 'distribution', lazy: page.distribution },
