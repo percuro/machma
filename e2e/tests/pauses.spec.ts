@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { addChild, addDays, axeViolations, createHousehold, createList, createTask, householdToday } from './helpers';
+import { addChild, addDays, axeViolations, createHousehold, createList, createTask, householdToday, openSetting } from './helpers';
 
 interface BoardTask {
   id: number;
@@ -28,9 +28,10 @@ const weekdayOf = (iso: string) => new Intl.DateTimeFormat('de-AT', { weekday: '
 
 async function enterAbsence(page: Page, groupId: number, who: string, lastDay: string) {
   await page.goto(`/g/${groupId}/household`);
-  await away(page).getByLabel('Wer ist weg?').selectOption({ label: who });
-  await away(page).getByLabel('Letzter Tag').fill(lastDay);
-  await away(page).getByRole('button', { name: 'Eintragen' }).click();
+  const form = await openSetting(page, /^Abwesenheit eintragen/);
+  await form.getByRole('combobox', { name: /^Wer/ }).selectOption({ label: who });
+  await form.getByLabel('Letzter Tag').fill(lastDay);
+  await form.getByRole('button', { name: 'Eintragen' }).click();
   await expect(toast(page, 'Abwesenheit eingetragen')).toBeVisible();
 }
 
@@ -90,7 +91,7 @@ test('someone is away: their tasks rest, turns pass them over, also for a tick w
 
   // Emma is away today and the two days after
   await enterAbsence(page, group.id, 'Emma', addDays(today, 2));
-  await expect(away(page).getByRole('listitem')).toHaveText([/Emma.*gerade weg/]);
+  await expect(away(page).getByRole('listitem')).toHaveText([/Emma.*gerade weg/, /Abwesenheit eintragen/]);
 
   await page.goto(`/g/${group.id}/today`);
   // Her turn is mine for now, her own task rests
@@ -119,9 +120,10 @@ test('someone is away: their tasks rest, turns pass them over, also for a tick w
 
   // Back today: everything stands as it would without the absence
   await page.goto(`/g/${group.id}/household`);
-  await away(page).getByRole('button', { name: 'Emma: heute zurück' }).click();
+  const emmaAway = await openSetting(page, /^Emma.*gerade weg/);
+  await emmaAway.getByRole('button', { name: /^Heute zurück/ }).click();
   await expect(toast(page, 'Abwesenheit beendet')).toBeVisible();
-  await expect(away(page).getByText('Niemand ist als abwesend eingetragen.')).toBeVisible();
+  await expect(away(page).getByText('Zurzeit ist niemand eingetragen')).toBeVisible();
   expect((await board(request, group.id)).absences).toEqual([]);
   expect(await taskOf(request, group.id, 'Zimmer aufräumen')).toMatchObject({ status: 'today', due_on: today });
   expect((await taskOf(request, group.id, 'Tisch decken')).assignee_id).toBe(emma);
@@ -139,7 +141,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const before = await board(request, group.id);
 
     await enterAbsence(page, group.id, 'Alle (der ganze Haushalt)', addDays(today, 1));
-    await expect(away(page).getByRole('listitem')).toHaveText([/Alle.*gerade weg/]);
+    await expect(away(page).getByRole('listitem')).toHaveText([/Alle.*gerade weg/, /Abwesenheit eintragen/]);
     found.push(...(await axeViolations(page, 'the household with an absence')));
 
     await page.goto(`/g/${group.id}/today`);
@@ -159,7 +161,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await sheet(page).getByRole('link', { name: 'Abwesenheiten ansehen' }).click();
 
     await expect(page).toHaveURL(/\/household#away$/);
-    await away(page).getByRole('button', { name: /^Abwesenheit Alle, .* löschen$/ }).click();
+    const everyone = await openSetting(page, /^Alle.*gerade weg/);
+    await everyone.getByRole('button', { name: /^Löschen/ }).click();
     await expect(toast(page, 'Abwesenheit gelöscht')).toBeVisible();
     expect(await board(request, group.id)).toEqual(before);
     await page.goto(`/g/${group.id}/today`);

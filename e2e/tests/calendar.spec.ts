@@ -1,5 +1,8 @@
 import { expect, request as newRequest, test } from '@playwright/test';
-import { addChild, addDays, axeViolations, confirmDialog, createHousehold, createList, createTask, fakePushSubscription, householdToday, joinByInvite, PUSH_DIR } from './helpers';
+import {
+  addChild, addDays, axeViolations, closeSheet, confirmDialog, createHousehold, createList, createTask, fakePushSubscription, householdToday,
+  joinByInvite, openSetting, PUSH_DIR,
+} from './helpers';
 
 const compact = (iso: string) => iso.replaceAll('-', '');
 
@@ -12,7 +15,7 @@ test('the tasks as a calendar: an address to subscribe to, closed again when its
   await createTask(request, group.id, { list_id: list.id, title: 'Zimmer aufräumen', due_on: today, assign_mode: 'person', assignee_id: emma });
 
   await page.goto('/profile');
-  const section = page.getByRole('region', { name: 'Aufgaben im Kalender' });
+  const section = await openSetting(page, /^Kalender/);
   const create = section.getByRole('button', { name: 'Kalender-Adresse erstellen' });
   await expect(create).toBeVisible();
   // The e2e account is in many households: the one of this test
@@ -43,11 +46,16 @@ test('the tasks as a calendar: an address to subscribe to, closed again when its
   const board = await calendarApp.get(url.replace('/tasks.ics', '/board'));
   expect([401, 403]).toContain(board.status());
 
-  await section.getByRole('button', { name: 'Schließen' }).click();
+  // The address is shown this once: not again when the sheet is opened anew
+  await closeSheet(page);
+  await openSetting(page, /^Kalender/);
+  await expect(create).toBeVisible();
   await expect(field).toHaveCount(0);
+  await closeSheet(page);
   // Its key is listed with the others, and revoked there
-  const keys = page.getByRole('region', { name: 'Schlüssel für andere Apps' });
+  const keys = await openSetting(page, /^Schlüssel für andere Apps/);
   const rows = keys.getByRole('listitem').filter({ hasText: 'Aufgaben als Kalender' });
+  await expect(rows.first()).toBeVisible();
   const row = (await rows.count()) > 1 ? rows.filter({ hasText: group.name }) : rows;
   await row.getByRole('button', { name: 'Widerrufen' }).click();
   await confirmDialog(page, 'Widerrufen');
@@ -68,6 +76,7 @@ test('the daily reminder can include what is due for a member without a login', 
   const settings = async () => (await (await bea.context.request.get(`${base}/api/v1/account/notifications`)).json()).settings;
 
   await bea.page.goto('/profile');
+  await openSetting(bea.page, /^Benachrichtigungen/);
   const reminders = bea.page.getByRole('group', { name: 'Welche Erinnerungen' });
   const forEmma = reminders.getByLabel('Auch was für Emma fällig ist');
   await expect(forEmma).not.toBeChecked();

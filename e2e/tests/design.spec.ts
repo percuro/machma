@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { anonymousPage, APP_NAME, createHousehold, fillHousehold } from './helpers';
+import { anonymousPage, APP_NAME, createHousehold, fillHousehold, openSetting } from './helpers';
 
 /** The pages of a household with something in it, and the profile. */
 async function pagesOf(page: Page) {
@@ -96,12 +96,13 @@ test('light or dark is chosen in the profile, for this device', async ({ page })
   await open(page, '/profile');
   const background = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
   const light = await background();
-  const choice = page.getByRole('region', { name: 'Darstellung' });
-  await choice.getByRole('button', { name: 'Dunkel' }).click();
+  const choice = await openSetting(page, 'Darstellung Wie das Gerät');
+  await choice.getByRole('radio', { name: 'Dunkel' }).click();
   await expect.poll(background).not.toBe(light);
   await page.reload();
   await expect.poll(background).not.toBe(light);
-  await choice.getByRole('button', { name: 'Wie das Gerät' }).click();
+  // The sheet has an address: it is open again after loading
+  await choice.getByRole('radio', { name: 'Wie das Gerät' }).click();
   await expect.poll(background).toBe(light);
 });
 

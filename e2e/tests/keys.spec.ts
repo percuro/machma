@@ -1,5 +1,5 @@
 import { expect, request as newRequest, test } from '@playwright/test';
-import { axeViolations, confirmDialog, createHousehold, createList, createTask, householdToday, uniqueName } from './helpers';
+import { axeViolations, confirmDialog, createHousehold, createList, createTask, householdToday, openSetting, uniqueName } from './helpers';
 
 test('a key that may tick off sets the state of a task from outside, and the app shows it', async ({ page, request, baseURL }) => {
   const { group, me } = await createHousehold(request);
@@ -8,8 +8,8 @@ test('a key that may tick off sets the state of a task from outside, and the app
   const task = await createTask(request, group.id, { list_id: list.id, title: 'Müll raus', due_on: today, assign_mode: 'person', assignee_id: me });
 
   await page.goto('/profile');
-  const section = page.getByRole('region', { name: 'Schlüssel für andere Apps' });
-  await section.getByText('Neuen Schlüssel erstellen').click();
+  const section = await openSetting(page, /^Schlüssel für andere Apps/);
+  await section.getByRole('button', { name: 'Neuen Schlüssel erstellen' }).click();
   await section.getByLabel('Wofür?').fill(uniqueName('Startseite'));
   if (await section.getByLabel('Haushalt').count()) await section.getByLabel('Haushalt').selectOption({ label: group.name });
   await section.getByLabel('Darf auch abhaken').check();
@@ -39,8 +39,8 @@ test('a key for another app reads what is due today, and nothing after it is rev
   const label = uniqueName('Startseite');
 
   await page.goto('/profile');
-  const section = page.getByRole('region', { name: 'Schlüssel für andere Apps' });
-  await section.getByText('Neuen Schlüssel erstellen').click();
+  const section = await openSetting(page, /^Schlüssel für andere Apps/);
+  await section.getByRole('button', { name: 'Neuen Schlüssel erstellen' }).click();
   await section.getByLabel('Wofür?').fill(label);
   if (await section.getByLabel('Haushalt').count()) await section.getByLabel('Haushalt').selectOption({ label: group.name });
   await section.getByRole('button', { name: 'Schlüssel erstellen' }).click();
@@ -57,7 +57,8 @@ test('a key for another app reads what is due today, and nothing after it is rev
   const board = await otherApp.get(`/api/v1/groups/${group.id}/board`, { headers: { Authorization: `Bearer ${key}` } });
   expect(board.status()).toBe(403);
 
-  await section.getByRole('button', { name: 'Schließen' }).click();
+  await section.getByRole('button', { name: 'Fertig' }).click();
+  await expect(field).toHaveCount(0);
   // The list learns of the use when it is loaded again
   await page.reload();
   const row = section.getByRole('listitem').filter({ hasText: label });
