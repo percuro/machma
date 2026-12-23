@@ -1,392 +1,201 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
-import { apiFetch, apiUrl, errorText } from '../lib/api';
-import type { Group, GroupInviteCreated, Member } from '../lib/types';
-import { useAudit, useGroup, useGroupMutation, useMemberNames } from '../hooks/useGroupData';
-import { ME_KEY } from '../hooks/useMe';
-import { useSession } from '../hooks/useSession';
-import { useFormat } from '../hooks/useFormat';
-import { useT } from '../i18n';
-import { AwaySection } from '../components/AwaySection';
-import { useFeedback } from '../components/feedback-context';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import { Avatar } from '../components/Avatar';
+import { CalendarIcon, DownloadIcon, GlobeIcon, HomeIcon, ListIcon, MoonIcon, PlusIcon, TrashIcon, UsersIcon } from '../components/Icons';
 import { queryState } from '../components/queryState';
-import { LinkBox } from '../components/LinkBox';
-import { useMeta } from '../hooks/useMeta';
+import { SettingGroup, SettingRow } from '../components/SettingRow';
+import { Sheet } from '../components/Sheet';
+import { useAbsences, type Absences } from '../hooks/useAbsences';
+import { useFormat } from '../hooks/useFormat';
+import { useGroup } from '../hooks/useGroupData';
+import { useOpenSheet } from '../hooks/useOpenSheet';
+import { useSession } from '../hooks/useSession';
+import { useT } from '../i18n';
+import { apiUrl } from '../lib/api';
+import type { Group, Member } from '../lib/types';
+import { AbsenceActions, AwayForm } from './group/Away';
+import { AuditLog, DeleteGroup } from './group/Data';
+import { AddPerson, LinkCreator, MemberDetails, RenameMember } from './group/Members';
+import { DayEnd, GroupName, Timezone } from './group/Settings';
 
+/** Who belongs to the household, who is away, and what is set for everyone. */
 export function GroupPage() {
   const group = useGroup();
-  const state = queryState([group], !!group.data);
-  if (state) return state;
-  const data = group.data!;
-  const isAdmin = data.my_role === 'admin';
+  return queryState([group], !!group.data) ?? <Household group={group.data!} />;
+}
+
+function Household({ group }: { group: Group }) {
+  const [open, show] = useOpenSheet();
+  const absences = useAbsences();
+  const isAdmin = group.my_role === 'admin';
   return (
     <>
-      <h1>{data.name}</h1>
-      <Members />
-      <AwaySection />
-      {isAdmin && <Invite />}
-      {isAdmin && <GroupSettings group={data} />}
-      <Data groupId={data.id} />
-      <AuditLog />
-      {isAdmin && <DeleteGroup group={data} />}
+      <h1>{group.name}</h1>
+      <div className="settings">
+        <div>
+          <Members group={group} isAdmin={isAdmin} show={show} />
+          <Away absences={absences} show={show} />
+        </div>
+        <div>
+          {isAdmin && <Settings group={group} show={show} />}
+          <Data isAdmin={isAdmin} show={show} />
+        </div>
+      </div>
+      {open && <OpenSheet name={open} group={group} isAdmin={isAdmin} absences={absences} show={show} />}
     </>
   );
 }
 
-/** Everything the household keeps, to take along: one JSON document. */
-function Data({ groupId }: { groupId: number }) {
+interface Show {
+  show: (sheet: string | null) => void;
+}
+
+function Members({ group, isAdmin, show }: { group: Group; isAdmin: boolean } & Show) {
   const g = useT().group;
-  return (
-    <section className="card">
-      <h2 className="mt-0">{g.data}</h2>
-      <p className="subtle small">{g.dataHint}</p>
-      <div className="button-row mt-0">
-        <a className="button" href={apiUrl(`/v1/groups/${groupId}/export.json`)} download>{g.exportJson}</a>
-      </div>
-    </section>
-  );
-}
-
-function Members() {
-  const t = useT();
-  const g = t.group;
   const f = useFormat();
-  const { confirm, toast } = useFeedback();
-  const group = useGroup();
   const me = useSession();
-  const [open, setOpen] = useState<{ userId: number; mode: 'link' | 'rename' } | null>(null);
-  const update = useGroupMutation<{ userId: number; role?: string; active?: boolean }>(
-    'PATCH', ({ userId }) => `/members/${userId}`, ({ role, active }) => ({ role, active }),
-  );
-  const isAdmin = group.data?.my_role === 'admin';
-  const toggleActive = async (userId: number, name: string, active: boolean) => {
-    if (active && !(await confirm(g.confirmRemove(name), { confirmLabel: g.removeMember, danger: true }))) return;
-    update.mutate({ userId, active: !active }, { onSuccess: () => toast(t.common.saved) });
-  };
-  const describe = (m: Member) => {
-    if (m.deleted) return [g.deletedAccount];
-    return [
-      m.placeholder ? g.withoutAccount : `@${m.username}`,
-      m.role === 'admin' && g.admin,
-      !m.active && g.left,
-      m.link_expires_at && g.linkOpen(f.date(m.link_expires_at)),
-    ];
-  };
+  const describe = (m: Member) =>
+    m.deleted
+      ? g.deletedAccount
+      : [
+          m.placeholder ? g.withoutAccount : `@${m.username}`,
+          m.role === 'admin' && g.admin,
+          !m.active && g.left,
+          m.link_expires_at && g.linkOpen(f.date(m.link_expires_at)),
+        ].filter(Boolean).join(' · ');
   return (
-    <section className="card">
-      <h2 className="mt-0">{g.members}</h2>
-      <ul className="list">
-        {group.data?.members.map((m) => (
-          <li key={m.user_id} className="row wrap">
-            <span className="main">
-              <span className="title">{m.display_name}</span>
-              <div className="meta">{describe(m).filter(Boolean).join(' · ')}</div>
-            </span>
-            {isAdmin && m.user_id !== me.id && !m.deleted && (
-              <span className="chips">
-                {m.placeholder ? (
-                  <>
-                    {m.active && (
-                      <button type="button" className="button small" aria-expanded={open?.userId === m.user_id && open.mode === 'link'}
-                        onClick={() => setOpen({ userId: m.user_id, mode: 'link' })}>
-                        {g.personalLink}
-                      </button>
-                    )}
-                    <button type="button" className="button small" aria-expanded={open?.userId === m.user_id && open.mode === 'rename'}
-                      onClick={() => setOpen({ userId: m.user_id, mode: 'rename' })}>
-                      {g.renameMember}
-                    </button>
-                  </>
-                ) : (
-                  <button type="button" className="button small"
-                    onClick={() => update.mutate({ userId: m.user_id, role: m.role === 'admin' ? 'member' : 'admin' })}>
-                    {m.role === 'admin' ? g.revokeAdmin : g.makeAdmin}
-                  </button>
-                )}
-                <button type="button" className="button small" onClick={() => toggleActive(m.user_id, m.display_name, m.active)}>
-                  {m.active ? g.removeMember : g.readdMember}
-                </button>
-              </span>
-            )}
-            {open?.userId === m.user_id && (
-              <div className="panel">
-                {open.mode === 'link'
-                  ? <PersonalLink member={m} onClose={() => setOpen(null)} />
-                  : <RenameMember member={m} onDone={() => setOpen(null)} />}
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      {update.isError && <p className="error" role="alert">{errorText(update.error)}</p>}
-      {isAdmin && <AddPerson />}
-    </section>
+    <SettingGroup title={g.members}>
+      {group.members.map((m) => (
+        <SettingRow
+          key={m.user_id}
+          icon={<Avatar member={m} me={m.user_id === me.id} />}
+          title={m.display_name}
+          value={describe(m)}
+          onOpen={() => show(`member-${m.user_id}`)}
+        />
+      ))}
+      {isAdmin && (
+        <>
+          <SettingRow icon={<PlusIcon />} title={g.invite} value={g.inviteShort} onOpen={() => show('invite')} />
+          <SettingRow icon={<PlusIcon />} title={g.addPerson} value={g.addPersonShort} onOpen={() => show('person')} />
+        </>
+      )}
+    </SettingGroup>
   );
 }
 
-/** Link with an optional e-mail address; used for group invitations and personal links. */
-function LinkCreator({ path, label, button, hint, onClose }: {
-  path: string;
-  label: string;
-  button: string;
-  hint?: string;
-  onClose?: () => void;
-}) {
-  const t = useT();
-  const g = t.group;
-  const meta = useMeta();
-  const [email, setEmail] = useState('');
-  const create = useGroupMutation<{ email: string | null }, GroupInviteCreated>('POST', () => path, (v) => v);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    create.mutate({ email: email.trim() || null });
-  };
-  const sentTo = create.data?.email_sent ? create.variables?.email : null;
+function Away({ absences, show }: { absences: Absences } & Show) {
+  const a = useT().group.away;
+  const part = useRef<HTMLDivElement>(null);
+  const { hash } = useLocation();
+  // A link from a resting task leads here
+  useEffect(() => {
+    if (hash === '#away') part.current?.scrollIntoView({ block: 'start' });
+  }, [hash]);
   return (
-    <div className="form">
-      {hint && <p className="subtle small m-0">{hint}</p>}
-      {create.data ? (
-        <LinkBox url={create.data.url} expiresAt={create.data.expires_at} sentTo={sentTo} label={label}
-          onNew={() => { create.reset(); setEmail(''); }} />
-      ) : (
-        <form className="form" onSubmit={submit}>
-          {meta.data?.mail && (
-            <label className="field">
-              <span>{g.sendTo}</span>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} autoComplete="off" />
-            </label>
-          )}
-          <div className="button-row mt-0">
-            <button type="submit" className="button primary" disabled={create.isPending}>{button}</button>
-            {onClose && <button type="button" className="button" onClick={onClose}>{t.common.cancel}</button>}
-          </div>
-        </form>
-      )}
-      {create.data && onClose && <button type="button" className="link-button" onClick={onClose}>{g.close}</button>}
-      {create.isError && <p className="error" role="alert">{errorText(create.error)}</p>}
+    <div id="away" ref={part}>
+      <SettingGroup title={a.title}>
+        {absences.entries.map((absence) => (
+          <SettingRow
+            key={absence.id}
+            icon={absence.user_id === null ? <UsersIcon /> : <CalendarIcon />}
+            title={absences.name(absence)}
+            value={absences.days(absence)}
+            badge={absences.running(absence) && <span className="badge">{a.now}</span>}
+            onOpen={() => show(`away-${absence.id}`)}
+          />
+        ))}
+        <SettingRow icon={<PlusIcon />} title={a.enter} value={absences.entries.length ? undefined : a.none} onOpen={() => show('away')} />
+      </SettingGroup>
     </div>
   );
 }
 
-function PersonalLink({ member, onClose }: { member: Member; onClose: () => void }) {
+function Settings({ group, show }: { group: Group } & Show) {
+  const g = useT().group;
+  const zone = group.effective_timezone.replace(/_/g, ' ');
+  return (
+    <SettingGroup title={g.settings}>
+      <SettingRow icon={<HomeIcon />} title={g.rename} value={group.name} onOpen={() => show('name')} />
+      <SettingRow icon={<GlobeIcon />} title={g.timezone} value={group.timezone ? zone : g.timezoneDefault(zone)} onOpen={() => show('timezone')} />
+      <SettingRow icon={<MoonIcon />} title={g.dayEnd} value={group.day_end_hour === 0 ? g.dayEndMidnight : g.dayEndAt(group.day_end_hour)} onOpen={() => show('dayend')} />
+    </SettingGroup>
+  );
+}
+
+function Data({ isAdmin, show }: { isAdmin: boolean } & Show) {
   const g = useT().group;
   return (
-    <LinkCreator path={`/members/${member.user_id}/invite`} label={g.personalLink} button={g.createInvite}
-      hint={g.personalLinkHint(member.display_name)} onClose={onClose} />
+    <SettingGroup title={g.data}>
+      <SettingRow icon={<DownloadIcon />} title={g.exportJson} value={g.dataShort} onOpen={() => show('data')} />
+      <SettingRow icon={<ListIcon />} title={g.audit} value={g.auditShort} onOpen={() => show('log')} />
+      {isAdmin && <SettingRow icon={<TrashIcon />} title={g.deleteTitle} danger onOpen={() => show('delete')} />}
+    </SettingGroup>
   );
 }
 
-function RenameMember({ member, onDone }: { member: Member; onDone: () => void }) {
-  const t = useT();
-  const { toast } = useFeedback();
-  const [name, setName] = useState(member.display_name);
-  const rename = useGroupMutation<string>('PATCH', () => `/members/${member.user_id}`, (display_name) => ({ display_name }));
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    rename.mutate(name.trim(), {
-      onSuccess: () => {
-        toast(t.common.saved);
-        onDone();
-      },
-    });
-  };
-  return (
-    <form className="form" onSubmit={submit}>
-      <label className="field">
-        <span>{t.common.name}</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} autoFocus />
-      </label>
-      {rename.isError && <p className="error" role="alert">{errorText(rename.error)}</p>}
-      <div className="button-row mt-0">
-        <button type="submit" className="button primary" disabled={rename.isPending || !name.trim()}>{t.common.save}</button>
-        <button type="button" className="button" onClick={onDone}>{t.common.cancel}</button>
-      </div>
-    </form>
-  );
+interface OpenSheetProps extends Show {
+  name: string;
+  group: Group;
+  isAdmin: boolean;
+  absences: Absences;
 }
 
-function AddPerson() {
+/** The sheet of that name; nothing for one that is not there (any more) or not for this person. */
+function OpenSheet({ name, group, isAdmin, absences, show }: OpenSheetProps) {
   const t = useT();
   const g = t.group;
-  const { toast } = useFeedback();
-  const [name, setName] = useState('');
-  const add = useGroupMutation<string>('POST', () => '/members', (display_name) => ({ display_name }));
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    add.mutate(name.trim(), {
-      onSuccess: () => {
-        setName('');
-        toast(t.common.saved);
-      },
-    });
-  };
-  return (
-    <details className="mt-1">
-      <summary className="link-button">{g.addPerson}</summary>
-      <form className="form mt-1" onSubmit={submit}>
-        <p className="subtle small m-0">{g.addPersonHint}</p>
-        <label className="field">
-          <span>{t.common.name}</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
-        </label>
-        {add.isError && <p className="error" role="alert">{errorText(add.error)}</p>}
-        <button type="submit" className="button" disabled={add.isPending || !name.trim()}>{g.add}</button>
-      </form>
-    </details>
+  const close = () => show(null);
+  // "member-3-link" is a step of the sheet "member-3"
+  const [kind, id, part] = name.split('-');
+  const sheet = (row: string, title: string, children: ReactNode, more: { text?: string; fields?: boolean } = {}) => (
+    <Sheet key={id ? `${kind}-${id}` : kind} step={name} name={row} title={title} onClose={close} {...more}>{children}</Sheet>
   );
-}
-
-function Invite() {
-  const g = useT().group;
-  return (
-    <section className="card">
-      <h2 className="mt-0">{g.invite}</h2>
-      <LinkCreator path="/invites" label={g.inviteLink} button={g.createInvite} hint={g.inviteHint} />
-    </section>
-  );
-}
-
-/** All IANA zones the browser knows; the current value is always offered. */
-function useTimezones(current: string | null): string[] {
-  return useMemo(() => {
-    const supported = (Intl as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
-    const zones = new Set(supported);
-    if (current) zones.add(current);
-    return [...zones].sort();
-  }, [current]);
-}
-
-const DAY_END_HOURS = [0, 1, 2, 3, 4, 5];
-
-function GroupSettings({ group }: { group: Group }) {
-  const t = useT();
-  const g = t.group;
-  const { toast } = useFeedback();
-  const queryClient = useQueryClient();
-  const [name, setName] = useState(group.name);
-  const [timezone, setTimezone] = useState(group.timezone ?? '');
-  const [dayEnd, setDayEnd] = useState(group.day_end_hour);
-  const timezones = useTimezones(group.timezone);
-  const save = useGroupMutation<Record<string, unknown>>('PATCH', () => '', (v) => v);
-  const changed = name.trim() !== group.name || (timezone || null) !== group.timezone || dayEnd !== group.day_end_hour;
-  // The default label shows the server's zone only while the group uses it
-  const serverZone = group.timezone ? null : group.effective_timezone;
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const body: Record<string, unknown> = { timezone: timezone || null, day_end_hour: dayEnd };
-    if (name.trim() !== group.name) body.name = name.trim();
-    save.mutate(body, {
-      onSuccess: () => {
-        toast(t.common.saved);
-        void queryClient.invalidateQueries({ queryKey: ME_KEY });
-      },
-    });
-  };
-  return (
-    <form className="card form" onSubmit={submit}>
-      <h2 className="mt-0">{g.settings}</h2>
-      <label className="field">
-        <span>{g.rename}</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
-      </label>
-      <label className="field">
-        <span>{g.timezone}</span>
-        <select value={timezone} onChange={(e) => setTimezone(e.target.value)} aria-describedby="timezone-hint">
-          <option value="">{g.timezoneDefault(serverZone ?? '…')}</option>
-          {timezones.map((zone) => <option key={zone} value={zone}>{zone.replace(/_/g, ' ')}</option>)}
-        </select>
-        <span id="timezone-hint" className="hint">{g.timezoneHint}</span>
-      </label>
-      <label className="field">
-        <span>{g.dayEnd}</span>
-        <select value={dayEnd} onChange={(e) => setDayEnd(Number(e.target.value))} aria-describedby="day-end-hint">
-          {DAY_END_HOURS.map((hour) => <option key={hour} value={hour}>{hour === 0 ? g.dayEndMidnight : g.dayEndAt(hour)}</option>)}
-        </select>
-        <span id="day-end-hint" className="hint">{g.dayEndHint}</span>
-      </label>
-      {save.isError && <p className="error" role="alert">{errorText(save.error)}</p>}
-      <button type="submit" className="button" disabled={save.isPending || !changed}>{t.common.save}</button>
-    </form>
-  );
-}
-
-function AuditLog() {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  return (
-    <section>
-      <h2>{t.group.audit}</h2>
-      {!open && <button type="button" className="button small" onClick={() => setOpen(true)}>{t.group.showAudit}</button>}
-      {open && <AuditList />}
-    </section>
-  );
-}
-
-/** What an entry is about, where the server noted it: a title, or the two things that became one. */
-function auditSubject(diff: Record<string, unknown> | null): string | null {
-  if (typeof diff?.title === 'string') return diff.title;
-  if (typeof diff?.from === 'string' && typeof diff?.into === 'string') return `${diff.from} → ${diff.into}`;
-  return null;
-}
-
-function AuditList() {
-  const t = useT();
-  const g = t.group;
-  const f = useFormat();
-  const audit = useAudit();
-  const name = useMemberNames();
-  const state = queryState([audit], !!audit.data);
-  if (state) return state;
-  return (
-    <ul className="list card">
-      {audit.data!.map((a) => (
-        <li key={a.id} className="row">
-          <span className="main">
-            <span className="title">{g.auditEntry(g.entities[a.entity] ?? a.entity, g.actions[a.action] ?? a.action)}</span>
-            <div className="meta">{[auditSubject(a.diff), name(a.user_id), f.date(a.created_at)].filter(Boolean).join(' · ')}</div>
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function DeleteGroup({ group }: { group: Group }) {
-  const t = useT();
-  const g = t.group;
-  const { toast } = useFeedback();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [name, setName] = useState('');
-  // Not useGroupMutation: refetching the deleted group would flash "not found"
-  const remove = useMutation({
-    mutationFn: () => apiFetch<void>(`/v1/groups/${group.id}`, { method: 'DELETE', body: JSON.stringify({ name }) }),
-    onSuccess: async () => {
-      toast(g.deleted);
-      navigate('/', { replace: true });
-      queryClient.removeQueries({ queryKey: ['group', group.id] });
-      await queryClient.invalidateQueries({ queryKey: ME_KEY });
-    },
-  });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    remove.mutate();
-  };
-  return (
-    <details className="card danger-zone">
-      <summary><h2 className="inline">{g.deleteTitle}</h2></summary>
-      <form className="form mt-1" onSubmit={submit}>
-        <p className="m-0">{g.deleteIntro}</p>
-        <label className="field">
-          <span>{g.deleteConfirmName(group.name)}</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} required autoComplete="off" />
-        </label>
-        {remove.isError && <p className="error" role="alert">{errorText(remove.error)}</p>}
-        <button type="submit" className="button primary danger" disabled={remove.isPending || name.trim() !== group.name.trim()}>
-          {g.deleteSubmit}
-        </button>
-      </form>
-    </details>
-  );
+  if (kind === 'member') {
+    const member = group.members.find((m) => String(m.user_id) === id);
+    if (!member) return null;
+    const row = member.placeholder ? g.withoutAccount : `@${member.username}`;
+    const back = () => show(`member-${id}`);
+    if (part && isAdmin && member.placeholder) {
+      if (part === 'link') {
+        return sheet(member.display_name, g.personalLink, <LinkCreator path={`/members/${member.user_id}/invite`} label={g.personalLink} />, {
+          text: g.personalLinkHint(member.display_name),
+        });
+      }
+      return sheet(member.display_name, g.renameMember, <RenameMember member={member} onDone={back} />, { fields: true });
+    }
+    return sheet(
+      member.deleted ? g.members : row,
+      member.display_name,
+      <MemberDetails member={member} isAdmin={isAdmin} onLink={() => show(`member-${id}-link`)} onRename={() => show(`member-${id}-name`)} />,
+    );
+  }
+  if (kind === 'away') {
+    if (!id) return sheet(g.away.title, g.away.question, <AwayForm absences={absences} onDone={close} />, { text: g.away.intro, fields: true });
+    const absence = absences.entries.find((entry) => String(entry.id) === id);
+    return absence
+      ? sheet(g.away.title, absences.name(absence), <AbsenceActions absence={absence} absences={absences} onDone={close} />, { text: absences.days(absence) })
+      : null;
+  }
+  if (kind === 'data') {
+    return sheet(g.data, g.dataTitle, <a className="button wide" href={apiUrl(`/v1/groups/${group.id}/export.json`)} download>{g.exportJson}</a>, { text: g.dataHint });
+  }
+  if (kind === 'log') return sheet(g.data, g.audit, <AuditLog />);
+  if (!isAdmin) return null;
+  switch (kind) {
+    case 'invite':
+      return sheet(g.members, g.inviteTitle, <LinkCreator path="/invites" label={g.inviteLink} />, { text: g.inviteHint, fields: true });
+    case 'person':
+      return sheet(g.members, g.addPersonTitle, <AddPerson onDone={close} />, { text: g.addPersonHint, fields: true });
+    case 'name':
+      return sheet(g.settings, g.nameTitle, <GroupName group={group} onDone={close} />, { fields: true });
+    case 'timezone':
+      return sheet(g.timezone, g.timezoneTitle, <Timezone group={group} onDone={close} />, { text: g.timezoneHint });
+    case 'dayend':
+      return sheet(g.settings, g.dayEndTitle, <DayEnd group={group} />, { text: g.dayEndHint });
+    case 'delete':
+      return sheet(g.deleteTitle, g.deleteQuestion(group.name), <DeleteGroup group={group} />, { text: g.deleteIntro, fields: true });
+    default:
+      return null;
+  }
 }

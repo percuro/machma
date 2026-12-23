@@ -38,7 +38,7 @@ export function TaskSheet({ task, b, ticking, onClose }: { task: Task; b: BoardS
   };
 
   return (
-    <Sheet title={task.title} onClose={onClose}>
+    <Sheet name={task.title} fields onClose={onClose}>
       <div className="task facts">
         <DueLeaf task={task} />
         <TaskMeta task={{ ...task, note: null }} me={me.id} today={today} members={b.members} />

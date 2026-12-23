@@ -20,7 +20,7 @@ export function StartPage() {
     <>
       <h1>{t.start.welcome}</h1>
       <p>{t.start.intro}</p>
-      <CreateGroup />
+      <div className="card"><CreateGroup /></div>
     </>
   );
 }
@@ -43,7 +43,7 @@ export function CreateGroup() {
     create.mutate();
   };
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className="form" onSubmit={submit}>
       <label className="field">
         <span>{t.start.groupName}</span>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t.start.groupNamePlaceholder} required maxLength={80} />

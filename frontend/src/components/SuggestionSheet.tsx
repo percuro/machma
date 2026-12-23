@@ -59,7 +59,7 @@ export function SuggestionSheet({ listId, today, onClose }: Props) {
   });
 
   return (
-    <Sheet title={s.title} onClose={onClose}>
+    <Sheet name={s.title} fields onClose={onClose}>
       <p className="hint mt-0">{s.intro}</p>
       {SUGGESTION_GROUPS.map((group) => (
         <div key={group} className="suggest-group">

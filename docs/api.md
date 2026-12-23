@@ -93,7 +93,7 @@ A key with **read** created before this release can read it as well.
 
 ## The tasks as a calendar
 
-In the profile, under **Tasks in your calendar**, a person creates an address their calendar app subscribes to. The calendar then shows each of their tasks as an all-day event on the day it is due and fetches changes by itself (it is asked to look once an hour).
+In the profile, under **Calendar**, a person creates an address their calendar app subscribes to. The calendar then shows each of their tasks as an all-day event on the day it is due and fetches changes by itself (it is asked to look once an hour).
 
 ```
 https://chores.example.org/api/v1/groups/1/tasks.ics?key=ak_…&lang=en

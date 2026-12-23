@@ -31,6 +31,16 @@ The apps follow the ergonomic rules of iOS and Android (target sizes, navigation
 
 `styles/glass.css` holds what every app of the family looks like: panes with an edge of light, the bar floating above the lower edge of the screen, sheets that follow the finger and are pulled down to close, tiles with one figure and one small instrument, and the spark that leaves a tick. An app adds its colours for it (`--ground`, `--pane`, `--mark-1`, `--mark-2` and the like in `theme.css`) and its own signature. Light, dark or like the device is chosen in the profile and remembered on the device (`lib/appearance.ts`); without a choice the device decides. Forms and long lists stay calm: no tiles, no glow. With reduced motion nothing moves, with reduced transparency the panes are opaque.
 
+### Settings (since version 9)
+
+Profile, household and administration are groups of rows (`components/SettingRow.tsx`): an icon, the name, below it in words what is set, an arrow. Nothing is edited on the overview; a row opens a sheet.
+
+- The arrow means "leads on". What happens at once, such as logging out, is a row without one.
+- A choice of a few saves at once (`components/Options.tsx`); there is a *Save* button only where fields belong together.
+- One person is one row. Removing and deleting are never in a list: they are the last row in the sheet of the thing, and the question names the thing and what follows.
+- A link or a key that is shown once stands in a `components/CopyField.tsx`.
+- Every sheet has an address (`?open=devices`, `hooks/useOpenSheet.ts`), so that another page can lead there and a reload keeps it.
+
 ### Colour roles
 
 Every colour in the interface is a role. Both apps define the same roles in their `styles/theme.css`, once for the light and once for the dark scheme:

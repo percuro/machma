@@ -35,7 +35,7 @@ export function EditList({ list, lists, onClose }: { list: TaskList; lists: Task
   };
 
   return (
-    <Sheet title={t.lists.edit} onClose={onClose}>
+    <Sheet name={t.lists.edit} fields onClose={onClose}>
       <form className="form" onSubmit={save}>
         <label className="field">
           <span>{t.common.name}</span>

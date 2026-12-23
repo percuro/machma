@@ -103,7 +103,7 @@ What the specs in `e2e/tests/` cover:
 | `placeholders` | a child without an account, ticked off for them, taking the place over with a personal link |
 | `distribution` | who did what, by list, period and person |
 | `push`, `mail` | messages, against an instance that writes them to a directory (see below) |
-| `accounts`, `settings`, `oidc`, `offline` | accounts and households, the profile, login through a provider, starting without a connection |
+| `accounts`, `settings`, `oidc`, `offline` | accounts and households, the sheets of the settings and their addresses, login through a provider, starting without a connection |
 | `design`, `accessibility` | axe on every page and dialog, 320 px, focus and titles |
 
 Accessibility: `design.spec.ts` and `accessibility.spec.ts` scan pages and dialogs with axe (WCAG 2.2 AA); see [Accessibility](accessibility.md).

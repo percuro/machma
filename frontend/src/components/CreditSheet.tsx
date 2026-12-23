@@ -10,7 +10,7 @@ export function CreditSheet({ ticking, members, me }: { ticking: ReturnType<type
   const question = ticking.question;
   if (!question) return null;
   return (
-    <Sheet title={t.tasks.whoCounts} onClose={ticking.close}>
+    <Sheet name={t.tasks.whoCounts} fields onClose={ticking.close}>
       <p className="hint mt-0">{question.task.title}</p>
       <ul className="list card">
         {members

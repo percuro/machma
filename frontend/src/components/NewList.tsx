@@ -14,7 +14,7 @@ export function NewList({ onClose }: { onClose: () => void }) {
     create.mutate(name.trim(), { onSuccess: onClose });
   };
   return (
-    <Sheet title={t.lists.newListTitle} onClose={onClose}>
+    <Sheet name={t.lists.newListTitle} fields onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <label className="field">
           <span>{t.common.name}</span>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-rc.11 (2026-12-23)
+
+- **Settings that say what is set:** profile, household and administration are groups of rows, each with its present state: the language, how many devices are logged in, who is away. A row opens a sheet with that one thing; a choice of a few is saved at once. Everything that could be set before still can.
+- **One row per person:** in the household and in the administration, what can be done for someone is in their sheet, no longer as a row of buttons beside every name. Removing and deleting are the last thing in it and say what follows.
+- **Addresses for settings:** every sheet has its own (`/profile?open=notifications`), so a reload keeps it and another page can lead there. After confirming with a login provider the same sheet is open again.
+- **Without a connection** the typeface is there as well; it was missing from the offline copy.
+- No migration; nothing changes for other apps.
+
 ## 0.1.0-rc.10 (2026-12-22)
 
 - **A new look:** panes of glass with an edge of light, a bar that floats above the lower edge of the screen, and sheets that follow the finger and are pulled down to close. In light and in dark, each worked out for itself; the typeface is Instrument Sans, delivered by the app itself.

@@ -6,8 +6,8 @@ import { gzipSync } from 'node:zlib';
 
 const DIST = new URL('../dist/', import.meta.url).pathname;
 // What index.html loads at once: the entry chunk and the chunks it imports statically
-// Inherited from kochma at 470 kB; the skeleton without the kitchen starts at 378 kB
-const START_LIMIT_KB = 420;
+// The skeleton started at 378 kB; the icons of the settings (one shared file) brought it to 422 kB
+const START_LIMIT_KB = 430;
 // Vite's own warning limit; no chunk may come near it again
 const CHUNK_LIMIT_KB = 400;
 

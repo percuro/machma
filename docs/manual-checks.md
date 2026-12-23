@@ -42,13 +42,13 @@ Two people are needed for some steps, or one person with a second device and a s
 ## Pauses and absences
 
 1. **Pause:** open the sheet of a task due today and choose *1 week*. It leaves Today; *Show 1 paused task* brings it up, with the day it goes on. On its list it stands under *Paused*. *Go on now* in its sheet makes it due today again.
-2. **Someone away:** Household → Away: enter the second person from today for three days. Their own tasks rest; a task in turns that would be theirs names the next person, also in the week. On their phone Today says they are entered as away, and no reminder comes at their hour.
-3. **Everyone away:** enter the whole household for two days. Today says when it goes on; nothing is overdue. Delete the entry: everything stands exactly as before, the overdue task with the same number of days.
+2. **Someone away:** Household → *Enter an absence*: the second person from today for three days. Their own tasks rest; a task in turns that would be theirs names the next person, also in the week. On their phone Today says they are entered as away, and no reminder comes at their hour.
+3. **Everyone away:** enter everyone for two days. Today says when it goes on; nothing is overdue. Delete the entry: everything stands exactly as before, the overdue task with the same number of days.
 4. **Without a connection:** with someone entered as away, flight mode on, tick a task in turns. The next date and the next person shown are the same as after catching up.
 
 ## Calendar
 
-1. **Subscribe:** Profile → Tasks in your calendar → *Create calendar address* → *Open in calendar*. The iPhone offers to subscribe; afterwards the calendar shows your tasks as all-day events, a weekly one on each of the next eight weeks, and none of anyone else's.
+1. **Subscribe:** Profile → Calendar → *Create calendar address* → *Open in calendar*. The iPhone offers to subscribe; afterwards the calendar shows your tasks as all-day events, a weekly one on each of the next eight weeks, and none of anyone else's.
 2. **A change arrives:** tick one of them off in the app, then refresh the calendars (pull down in the list of calendars). Its event of today is gone, the next one stays.
 3. **Revoke:** Profile → Keys for other apps → revoke the key named *Calendar*. After the next refresh the calendar reports that it cannot load any more.
 
