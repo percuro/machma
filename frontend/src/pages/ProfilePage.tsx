@@ -216,7 +216,7 @@ function OpenSheet({ name, error, onClose }: { name: string; error: ReactNode; o
     case 'appearance':
       return sheet(p.appearance, p.appearanceTitle, <AppearanceChoice label={p.appearance} options={p.appearances} />, { text: p.appearanceHint });
     case 'household':
-      return sheet(p.households, p.newGroupTitle, <CreateGroup />, { text: p.newGroupText, fields: true });
+      return sheet(me.groups.length ? p.newGroupName : p.firstGroupName, p.newGroupTitle, <CreateGroup />, { text: p.newGroupText, fields: true });
     case 'notifications':
       if (!meta?.vapid_public_key) return null;
       return sheet(t.notifications.title, t.notifications.question, <Notifications />);
