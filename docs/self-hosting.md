@@ -107,10 +107,10 @@ Going back to an older release is only possible by restoring a backup.
 Release images are signed with [cosign](https://docs.sigstore.dev/) by the release workflow (keyless, no key to manage) and carry a build provenance attestation:
 
 ```bash
-cosign verify ghcr.io/percuro/machma:0.1.0-rc.12 \
+cosign verify ghcr.io/percuro/machma:0.1.0-rc.13 \
   --certificate-identity-regexp '^https://github.com/percuro/machma/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-gh attestation verify oci://ghcr.io/percuro/machma:0.1.0-rc.12 --repo percuro/machma
+gh attestation verify oci://ghcr.io/percuro/machma:0.1.0-rc.13 --repo percuro/machma
 ```
 
 This needs cosign 3 or newer: the signatures are stored in the newer Sigstore bundle format, and cosign 2 answers "no signatures found".

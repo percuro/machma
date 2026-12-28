@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-rc.13 (2026-12-28)
+
+- Fixed: *Connect* said that the household was not found when this device still remembered the account from before the household was made, until the page was loaded again. The same for new keys and calendar links.
+- No migration.
+
 ## 0.1.0-rc.12 (2026-12-28)
 
 - **Connected with a tap:** with `VORZIMMA_URL` set, vorzimma no longer needs a key copied over. It opens machma, machma says in words what vorzimma may do and for which household, and after *Connect* it goes back. The connection is listed in the profile under the keys for other apps and can be ended there or in vorzimma.

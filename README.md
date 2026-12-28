@@ -4,7 +4,7 @@
 
 A small, self-hosted web app for a household's chores: what comes back every day, week, month or quarter, who does it, and what is due today. Share lists with the people you live with, hand tasks to one person or take turns, and tick things off with one tap, also without a connection.
 
-> Status: **0.1.0-rc.12**, a pre-release, in daily use in the author's household. Everything listed here works and is tested; 0.1.0 follows after the trial.
+> Status: **0.1.0-rc.13**, a pre-release, in daily use in the author's household. Everything listed here works and is tested; 0.1.0 follows after the trial.
 
 ## What it does
 
