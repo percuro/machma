@@ -6,6 +6,7 @@
 - **Tasks from vorzimma:** connected like this, vorzimma may also enter, change, put off and skip tasks, and tick off what is not due yet. Deleting tasks, the lists, the household and the account stay closed. Keys made by hand can do what they could before, no more.
 - For other start pages: [docs/api.md](docs/api.md#connecting-vorzimma) describes the way.
 - Fixed: in Safari, a tap on a link that leads out of the app could be undone by the app loading itself again.
+- Fixed: a key that was withdrawn but is still in use elsewhere could lock out the valid keys that come from the same address, for a quarter of an hour at a time.
 - **The first version to install without building it:** the image is `ghcr.io/percuro/machma`, for amd64 and arm64, signed; see [Installation](docs/self-hosting.md).
 - Updated packages, among them FastAPI 0.168, SQLAlchemy 2.1.10, cryptography 51, Python 3.13.18 in the image, React Query and Vite 8.4. What every page needs is now a file of its own, so an update of the app loads less anew.
 - No migration.
