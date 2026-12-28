@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.models.api_token import ApiToken
 from app.services.auth_service import utcnow
-from app.services.token_service import TOKEN_ROUTES, token_rate_limiter
+from app.services.token_service import ANY_SCOPE, TOKEN_ROUTES, token_rate_limiter
 from tests.support import PASSWORD, GroupSetupMixin
 
 
@@ -67,6 +67,9 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
         for method, template in sorted(all_routes()):
             path = re.sub(r"\{(\w+)\}", lambda m: str(values.get(m.group(1), 1)), template)
             body = {} if method in ("POST", "PUT", "PATCH") else None
+            if TOKEN_ROUTES.get((method, template)) == ANY_SCOPE:
+                # It would end the key; tests/test_connect.py does that
+                continue
             response = self.call(token, method, path, json=body)
             if TOKEN_ROUTES.get((method, template)) == "read":
                 self.assertNotIn(response.status_code, (401, 403), (method, template, response.text))
@@ -80,14 +83,15 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
 
     def test_a_key_that_ticks_reaches_nothing_else_that_changes(self):
         token = self.make(scopes=["read", "tick"])
-        for method, path in (
-            ("POST", f"{self.base}/tasks"),
-            ("POST", f"{self.base}/tasks/1/done"),
-            ("DELETE", f"{self.base}/tasks/1"),
-            ("POST", f"{self.base}/completions/1/undo"),
+        for method, path, reason in (
+            ("POST", f"{self.base}/tasks", "token_missing_scope"),
+            ("GET", f"{self.base}/board", "token_missing_scope"),
+            ("POST", f"{self.base}/tasks/1/done", "token_missing_scope"),
+            ("DELETE", f"{self.base}/tasks/1", "token_not_allowed"),
+            ("POST", f"{self.base}/completions/1/undo", "token_missing_scope"),
         ):
             response = self.call(token, method, path, json={})
-            self.assertEqual((response.status_code, code(response)), (403, "token_not_allowed"), path)
+            self.assertEqual((response.status_code, code(response)), (403, reason), path)
         # Its routes answer: here there is no such task
         response = self.call(token, "PUT", f"{self.base}/tasks/1/ticks/2026-11-24", json={})
         self.assertEqual((response.status_code, code(response)), (404, "task_not_found"))
@@ -101,9 +105,8 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
             ("POST", "/v1/account/tokens"),
             ("GET", "/v1/account/sessions"),
             ("GET", f"{self.base}"),
-            ("GET", f"{self.base}/board"),
             ("GET", f"{self.base}/export.json"),
-            ("POST", f"{self.base}/tasks"),
+            ("DELETE", f"{self.base}/tasks/1"),
             ("GET", "/v1/admin/users"),
         ):
             response = self.call(token, method, path, json={})

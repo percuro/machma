@@ -1,7 +1,8 @@
 """The stable part of the API and the check that it is kept.
 
-Stable are what other apps use with a key: the household's day, ticking its tasks off, a person's
-tasks as a calendar and the health check. Everything
+Stable are what other apps use with a key: the household's day, ticking its tasks off, entering and
+changing them, a person's tasks as a calendar, how the overview collects its key, and the health
+check. Everything
 else under /v1 serves the web app and may change in any release. The OpenAPI document marks every
 operation with `x-stability`.
 
@@ -25,6 +26,15 @@ STABLE_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/v1/groups/{group_id}/tasks.ics"),
         ("PUT", "/v1/groups/{group_id}/tasks/{task_id}/ticks/{due_on}"),
         ("DELETE", "/v1/groups/{group_id}/tasks/{task_id}/ticks/{due_on}"),
+        ("GET", "/v1/groups/{group_id}/board"),
+        ("POST", "/v1/groups/{group_id}/tasks"),
+        ("PATCH", "/v1/groups/{group_id}/tasks/{task_id}"),
+        ("POST", "/v1/groups/{group_id}/tasks/{task_id}/skip"),
+        ("POST", "/v1/groups/{group_id}/tasks/{task_id}/postpone"),
+        ("POST", "/v1/groups/{group_id}/tasks/{task_id}/done"),
+        ("POST", "/v1/groups/{group_id}/completions/{completion_id}/undo"),
+        ("POST", "/v1/connect/token"),
+        ("DELETE", "/v1/connect/token"),
     }
 )
 # Reachable with a key, but not frozen (see above)

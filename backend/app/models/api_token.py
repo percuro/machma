@@ -12,12 +12,16 @@ SCOPE_READ = "read"
 SCOPE_CALENDAR = "calendar"
 # Reading, and saying that a task of today was done (completion_service.set_ticked)
 SCOPE_TICK = "tick"
-SCOPES = (SCOPE_READ, SCOPE_TICK, SCOPE_CALENDAR)
+# The household's lists with every open task: entering, changing, putting off and skipping. Only a
+# connection with the household's overview gets it (connect_service), no key made by hand
+SCOPE_TASKS = "tasks"
+SCOPES = (SCOPE_READ, SCOPE_TICK, SCOPE_TASKS, SCOPE_CALENDAR)
 
 
 class ApiToken(Base):
     """A key for another app (a start page, a shortcut): reads one household's day for its owner,
-    and with "tick" ticks its tasks off; nothing else (see token_service). Only its hash is stored."""
+    with "tick" ticks its tasks off and with "tasks" enters and changes them; nothing else (see
+    token_service). Only its hash is stored."""
 
     __tablename__ = "api_tokens"
 

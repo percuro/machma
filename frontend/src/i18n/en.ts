@@ -311,7 +311,23 @@ export const en: Messages = {
     expires: (date: string) => `valid until ${date}`,
     revoke: 'Revoke',
     revokeConfirm: (label: string) => `Revoke the key “${label}”? The app that uses it can no longer get in.`,
-    scopes: { read: 'reads the tasks', tick: 'ticks off', calendar: 'tasks as a calendar' } as Record<string, string>,
+    scopes: { read: 'reads the tasks', tick: 'ticks off', tasks: 'enters and changes', calendar: 'tasks as a calendar' } as Record<string, string>,
+  },
+  connect: {
+    title: 'Connect with vorzimma',
+    intro: (host) => `vorzimma (${host}) would like to work here in your name. If you agree, it may:`,
+    may: {
+      read: 'see what is due in your household and what was done',
+      tick: 'tick tasks off and take a tick of today back',
+      tasks: 'enter, change, put off and skip tasks',
+    },
+    household: 'Household',
+    notMore: 'Nothing else: not your account, no settings, no deleting. You can end the connection at any time, in vorzimma or here in the profile under “Keys for other apps”.',
+    confirm: 'Connect',
+    startThere: 'There is nothing to confirm here right now. Start in vorzimma, in the profile under “Connected with”.',
+    open: 'Open vorzimma',
+    off: 'This instance is not set up with vorzimma (VORZIMMA_URL is missing).',
+    noHousehold: 'You are not in a household here yet. Create one or get invited, then go on.',
   },
   calendar: {
     title: 'Your tasks in the calendar',
@@ -571,6 +587,8 @@ export const en: Messages = {
   errors: {
     token_limit_reached: (p: Params) => `At most ${s(p.max)} keys per account. Revoke one you no longer need.`,
     token_not_found: () => 'This key does not exist.',
+    connect_off: () => 'This instance is not set up with vorzimma.',
+    connect_nothing_known: () => 'vorzimma asks for something this version does not know.',
     csrf_rejected: () => 'Request origin not allowed. Please reload the page.',
     database_unavailable: () => 'The database is not available.',
     not_authenticated: () => 'Not logged in.',

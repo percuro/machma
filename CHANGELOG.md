@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-rc.12 (2026-12-28)
+
+- **Connected with a tap:** with `VORZIMMA_URL` set, vorzimma no longer needs a key copied over. It opens machma, machma says in words what vorzimma may do and for which household, and after *Connect* it goes back. The connection is listed in the profile under the keys for other apps and can be ended there or in vorzimma.
+- **Tasks from vorzimma:** connected like this, vorzimma may also enter, change, put off and skip tasks, and tick off what is not due yet. Deleting tasks, the lists, the household and the account stay closed. Keys made by hand can do what they could before, no more.
+- For other start pages: [docs/api.md](docs/api.md#connecting-vorzimma) describes the way.
+- No migration.
+
 ## 0.1.0-rc.11 (2026-12-23)
 
 - **Settings that say what is set:** profile, household and administration are groups of rows, each with its present state: the language, how many devices are logged in, who is away. A row opens a sheet with that one thing; a choice of a few is saved at once. Everything that could be set before still can.

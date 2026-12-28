@@ -60,7 +60,9 @@ class ApiContractTest(unittest.TestCase):
         self.assertEqual(stable, set(STABLE_ROUTES))
 
     def test_a_key_reaches_only_stable_routes(self):
-        self.assertEqual(set(TOKEN_ROUTES), STABLE_ROUTES - {("GET", "/health")})
+        # Two more: the health check, and collecting the key, which nobody has a key for yet
+        without_key = {("GET", "/health"), ("POST", "/v1/connect/token")}
+        self.assertEqual(set(TOKEN_ROUTES), STABLE_ROUTES - without_key)
         self.assertEqual(KEY_READABLE_INTERNAL, frozenset())
 
     def test_the_stable_schema_has_only_stable_operations_and_their_components(self):
@@ -69,7 +71,7 @@ class ApiContractTest(unittest.TestCase):
         self.assertEqual(operations, set(STABLE_ROUTES))
         components = schema["components"]["schemas"]
         self.assertIn("Today", components)
-        self.assertNotIn("BoardRead", components)
+        self.assertNotIn("GroupRead", components)
 
 
 class ErrorCodesTest(unittest.TestCase):

@@ -311,7 +311,23 @@ export const de = {
     expires: (date: string) => `gültig bis ${date}`,
     revoke: 'Widerrufen',
     revokeConfirm: (label: string) => `Schlüssel „${label}“ widerrufen? Die App, die ihn benutzt, kommt dann nicht mehr hinein.`,
-    scopes: { read: 'liest die Aufgaben', tick: 'hakt ab', calendar: 'Aufgaben als Kalender' } as Record<string, string>,
+    scopes: { read: 'liest die Aufgaben', tick: 'hakt ab', tasks: 'legt an und ändert', calendar: 'Aufgaben als Kalender' } as Record<string, string>,
+  },
+  connect: {
+    title: 'Mit vorzimma verbinden',
+    intro: (host: string) => `vorzimma (${host}) möchte in deinem Namen hier mitarbeiten. Wenn du zustimmst, darf es:`,
+    may: {
+      read: 'sehen, was in deinem Haushalt ansteht und erledigt wurde',
+      tick: 'Aufgaben abhaken und einen Haken von heute zurücknehmen',
+      tasks: 'Aufgaben anlegen, ändern, verschieben und auslassen',
+    } as Record<string, string>,
+    household: 'Haushalt',
+    notMore: 'Mehr nicht: kein Zugang zu deinem Konto, keine Einstellungen, nichts löschen. Trennen kannst du die Verbindung jederzeit, in vorzimma oder hier im Profil unter „Schlüssel für andere Apps“.',
+    confirm: 'Verbinden',
+    startThere: 'Hier ist gerade nichts zu bestätigen. Beginne in vorzimma, im Profil unter „Verbunden mit“.',
+    open: 'vorzimma öffnen',
+    off: 'Diese Instanz ist nicht mit vorzimma eingerichtet (VORZIMMA_URL fehlt).',
+    noHousehold: 'Du bist hier noch in keinem Haushalt. Lege einen an oder lass dich einladen, dann geht es weiter.',
   },
   calendar: {
     title: 'Deine Aufgaben im Kalender',
@@ -572,6 +588,8 @@ export const de = {
   errors: {
     token_limit_reached: (p: Params) => `Höchstens ${s(p.max)} Schlüssel je Zugang. Widerrufe einen, den du nicht mehr brauchst.`,
     token_not_found: () => 'Diesen Schlüssel gibt es nicht.',
+    connect_off: () => 'Diese Instanz ist nicht mit vorzimma eingerichtet.',
+    connect_nothing_known: () => 'vorzimma fragt nach etwas, das diese Version nicht kennt.',
     csrf_rejected: () => 'Ungültige Anfrageherkunft. Bitte die Seite neu laden.',
     database_unavailable: () => 'Die Datenbank ist nicht erreichbar.',
     not_authenticated: () => 'Nicht angemeldet.',

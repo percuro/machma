@@ -1,6 +1,6 @@
 # Keys for other apps
 
-Other apps can read a household's day with a key: a start page for the household such as vorzimma, Home Assistant or a shortcut shows what is due today or this week and whose turn it is, and, if the key may, ticks it off. A key can do nothing else. It cannot log in, change tasks or lists, see the account or the household's settings, or create other keys.
+Other apps can read a household's day with a key: a start page for the household such as vorzimma, Home Assistant or a shortcut shows what is due today or this week and whose turn it is, and, if the key may, ticks it off. A key made by hand can do nothing else. vorzimma can also be [connected](#connecting-vorzimma) and then enters and changes tasks as well. No key can log in, delete tasks, change lists, see the account or the household's settings, or create other keys.
 
 ## Creating a key
 
@@ -10,9 +10,10 @@ In the profile, under **Keys for other apps**: give it a name ("Start page"), ch
 |---|---|
 | read | `GET /api/v1/groups/{id}/today`, `GET /api/v1/groups/{id}/days` |
 | tick | `PUT` and `DELETE /api/v1/groups/{id}/tasks/{task}/ticks/{date}` (see [Ticking off](#ticking-off), from 0.1.0-rc.10) |
+| tasks | `GET …/board`, `POST …/tasks`, `PATCH …/tasks/{task}`, `POST …/tasks/{task}/skip`, `…/postpone` and `…/done`, `POST …/completions/{id}/undo`; only by [connecting](#connecting-vorzimma), from 0.1.0-rc.12 |
 | calendar | `GET /api/v1/groups/{id}/tasks.ics` (see [The tasks as a calendar](#the-tasks-as-a-calendar)) |
 
-A key has **read**, **read** and **tick**, or **calendar** alone. What a key may do is fixed when it is created: for more, create a new one and revoke the old one.
+A key made in the profile has **read**, **read** and **tick**, or **calendar** alone. What a key may do is fixed when it is created: for more, create a new one and revoke the old one.
 
 A key belongs to its person and one household. When the person leaves the household, is deactivated or deletes the account, the key stops working. Revoking it in the profile takes effect at once. The profile lists when each key was used last; creating and revoking appear in the person's security log, and a wrong key appears among the failed attempts of the instance.
 
@@ -104,9 +105,27 @@ https://chores.example.org/api/v1/groups/1/tasks.ics?key=ak_…&lang=en
 - **The key:** a calendar app cannot send a header, so on this one address the key may be part of the address (`?key=`). It is a key of its own kind (`calendar`) that opens this feed and nothing else, is listed in the profile with the other keys and is revoked there. The server keeps it out of its access log; a proxy in front of it may log it.
 - `lang` is `de` or `en`; without it the language of the account is used, else English.
 
+## Connecting vorzimma
+
+From 0.1.0-rc.12. With `VORZIMMA_URL` set, vorzimma can ask for its key itself instead of having one copied over. The person starts in vorzimma, machma opens, says in words what vorzimma may do, and asks which household; one tap later both are connected. The key is an ordinary one: listed in the profile under the host of `VORZIMMA_URL`, bound to the person and the household, revoked there or in vorzimma.
+
+How it works, for the curious and for other start pages:
+
+1. The start page opens `/connect#state=…&code_challenge=…&scopes=read,tick,tasks` in the browser: `state` is random (16 to 128 characters of `A–Z a–z 0–9 _ -`), `code_challenge` the base64url SHA-256 of a secret it keeps (as in PKCE, `S256`). Both are in the fragment, so no server and no log sees them. With `?via=provider` before the `#`, someone logged out goes straight to the login provider.
+2. The person agrees. The browser goes to `VORZIMMA_URL/connected#code=…&state=…`, or with `#error=declined&state=…`. The address is the configured one, never one from the request.
+3. The start page's server collects the key, once and within two minutes:
+
+```sh
+curl -X POST https://chores.example.org/api/v1/connect/token -H "Content-Type: application/json" \
+  -d '{"code": "…", "code_verifier": "…"}'
+# 201 {"token": "ak_…", "scopes": ["read", "tick", "tasks"], "group_id": 1, "group_name": "Home", "account": "Alex"}
+```
+
+A wrong secret uses the code up. Scopes this version does not know are left out, so an older machma can be connected with a newer start page. `DELETE /api/v1/connect/token` with the key itself revokes it: that is how a start page ends the connection from its side.
+
 ## Stability
 
-`GET /health`, `GET …/today`, `GET …/days`, `PUT` and `DELETE …/ticks/{date}` and `GET …/tasks.ics` are stable: fields are only added, never removed or changed, and a test compares them with the first release on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
+`GET /health`, `GET …/today`, `GET …/days`, `PUT` and `DELETE …/ticks/{date}`, `GET …/tasks.ics`, the addresses of **tasks** and `POST` and `DELETE /connect/token` are stable: fields are only added, never removed or changed, and a test compares them with the first release on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
 
 ## Errors
 
@@ -114,15 +133,18 @@ Errors come as `{"detail": {"code": "…", "params": {…}, "message": "…"}}`.
 
 | Status | Code | Meaning |
 |---|---|---|
+| 400 | `connect_code_invalid` | Wrong, used or expired code, or the wrong secret for it: start again |
 | 401 | `token_invalid` | Unknown, revoked or expired key, or the account is deactivated |
 | 403 | `token_not_allowed` | A key cannot use this address |
 | 403 | `token_missing_scope` | The key may not do this (`params.scope`) |
 | 403 | `token_other_group` | The key is for another household |
+| 404 | `connect_off` | `VORZIMMA_URL` is not set |
 | 404 | `group_not_found` | The person is not (any more) in this household |
 | 404 | `task_not_found` | There is no such task (any more) |
 | 409 | `changed_elsewhere` | The task is not due on this day (any more): read the day again |
 | 409 | `not_due_yet` | The task is due later |
 | 409 | `undo_too_late` | The task changed since the tick, or the tick was not made today |
+| 422 | `connect_nothing_known` | None of the scopes asked for exists here |
 | 422 | `person_missing` | Anyone can do the task: send `done_by` |
 | 422 | `not_a_member` | `done_by` is not in the household |
 | 422 | `date_out_of_range` | `date` is neither today nor tomorrow (`params.today`) |

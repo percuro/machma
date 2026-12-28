@@ -1,6 +1,245 @@
 {
   "components": {
     "schemas": {
+      "AbsenceRead": {
+        "properties": {
+          "from_on": {
+            "format": "date",
+            "title": "From On",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "to_on": {
+            "format": "date",
+            "title": "To On",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "from_on",
+          "to_on"
+        ],
+        "title": "AbsenceRead",
+        "type": "object"
+      },
+      "BoardRead": {
+        "properties": {
+          "absences": {
+            "items": {
+              "$ref": "#/components/schemas/AbsenceRead"
+            },
+            "title": "Absences",
+            "type": "array"
+          },
+          "lists": {
+            "items": {
+              "$ref": "#/components/schemas/ListRead"
+            },
+            "title": "Lists",
+            "type": "array"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/CompletionRead"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRead"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "lists",
+          "tasks",
+          "recent",
+          "absences"
+        ],
+        "title": "BoardRead",
+        "type": "object"
+      },
+      "CompletionRead": {
+        "properties": {
+          "done_at": {
+            "format": "date-time",
+            "title": "Done At",
+            "type": "string"
+          },
+          "done_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done By"
+          },
+          "done_on": {
+            "format": "date",
+            "title": "Done On",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "done",
+              "skipped"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "list_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Id"
+          },
+          "occurrence": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurrence"
+          },
+          "recorded_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "task_title": {
+            "title": "Task Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "list_id",
+          "task_title",
+          "kind",
+          "occurrence",
+          "done_on",
+          "done_at",
+          "done_by",
+          "recorded_by"
+        ],
+        "title": "CompletionRead",
+        "type": "object"
+      },
+      "ConnectExchange": {
+        "properties": {
+          "code": {
+            "pattern": "^[A-Za-z0-9_-]{16,128}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "code_verifier": {
+            "pattern": "^[A-Za-z0-9._~-]{43,128}$",
+            "title": "Code Verifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "code_verifier"
+        ],
+        "title": "ConnectExchange",
+        "type": "object"
+      },
+      "Connected": {
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "integer"
+          },
+          "group_name": {
+            "title": "Group Name",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "scopes",
+          "group_id",
+          "group_name",
+          "account"
+        ],
+        "title": "Connected",
+        "type": "object"
+      },
       "Days": {
         "description": "Several days of the household (GET /groups/{id}/days).",
         "properties": {
@@ -87,6 +326,54 @@
         "title": "DoneTask",
         "type": "object"
       },
+      "DoneWrite": {
+        "properties": {
+          "done_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done By"
+          },
+          "done_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done On"
+          },
+          "occurrence": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurrence"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "DoneWrite",
+        "type": "object"
+      },
       "DueTask": {
         "properties": {
           "day": {
@@ -157,6 +444,39 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "ListRead": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "archived",
+          "version"
+        ],
+        "title": "ListRead",
+        "type": "object"
+      },
       "Person": {
         "properties": {
           "id": {
@@ -173,6 +493,741 @@
           "name"
         ],
         "title": "Person",
+        "type": "object"
+      },
+      "PostponeWrite": {
+        "properties": {
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "due_on"
+        ],
+        "title": "PostponeWrite",
+        "type": "object"
+      },
+      "RestRead": {
+        "description": "The task rests today: the first day it goes on, and why (its own pause, the household\nis away, or everyone it waits for is away).",
+        "properties": {
+          "back_on": {
+            "format": "date",
+            "title": "Back On",
+            "type": "string"
+          },
+          "why": {
+            "enum": [
+              "task",
+              "household",
+              "away"
+            ],
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "back_on",
+          "why"
+        ],
+        "title": "RestRead",
+        "type": "object"
+      },
+      "RuleRead": {
+        "properties": {
+          "base": {
+            "default": "fixed",
+            "enum": [
+              "fixed",
+              "floating"
+            ],
+            "title": "Base",
+            "type": "string"
+          },
+          "freq": {
+            "default": "once",
+            "enum": [
+              "once",
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "title": "Freq",
+            "type": "string"
+          },
+          "interval": {
+            "default": 1,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Interval",
+            "type": "integer"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "maximum": 12.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month"
+          },
+          "month_day": {
+            "anyOf": [
+              {
+                "maximum": 31.0,
+                "minimum": -1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month Day"
+          },
+          "nth": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": -1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nth"
+          },
+          "nth_weekday": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nth Weekday"
+          },
+          "weekdays": {
+            "default": 0,
+            "maximum": 127.0,
+            "minimum": 0.0,
+            "title": "Weekdays",
+            "type": "integer"
+          }
+        },
+        "title": "RuleRead",
+        "type": "object"
+      },
+      "RuleWrite": {
+        "properties": {
+          "base": {
+            "default": "fixed",
+            "enum": [
+              "fixed",
+              "floating"
+            ],
+            "title": "Base",
+            "type": "string"
+          },
+          "freq": {
+            "default": "once",
+            "enum": [
+              "once",
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "title": "Freq",
+            "type": "string"
+          },
+          "interval": {
+            "default": 1,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Interval",
+            "type": "integer"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "maximum": 12.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month"
+          },
+          "month_day": {
+            "anyOf": [
+              {
+                "maximum": 31.0,
+                "minimum": -1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month Day"
+          },
+          "nth": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": -1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nth"
+          },
+          "nth_weekday": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nth Weekday"
+          },
+          "weekdays": {
+            "default": 0,
+            "maximum": 127.0,
+            "minimum": 0.0,
+            "title": "Weekdays",
+            "type": "integer"
+          }
+        },
+        "title": "RuleWrite",
+        "type": "object"
+      },
+      "SkipWrite": {
+        "properties": {
+          "occurrence": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurrence"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "SkipWrite",
+        "type": "object"
+      },
+      "TaskActionRead": {
+        "description": "The task after an action, and the entry in the log it wrote (for undo).",
+        "properties": {
+          "completion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompletionRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskRead"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "title": "TaskActionRead",
+        "type": "object"
+      },
+      "TaskCreate": {
+        "properties": {
+          "anchor_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor On"
+          },
+          "assign_mode": {
+            "default": "open",
+            "enum": [
+              "person",
+              "rotation",
+              "open"
+            ],
+            "title": "Assign Mode",
+            "type": "string"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "list_id": {
+            "title": "List Id",
+            "type": "integer"
+          },
+          "next_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next User Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rotation": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotation"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleWrite",
+            "default": {
+              "base": "fixed",
+              "freq": "once",
+              "interval": 1,
+              "weekdays": 0
+            }
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "list_id",
+          "title"
+        ],
+        "title": "TaskCreate",
+        "type": "object"
+      },
+      "TaskRead": {
+        "properties": {
+          "anchor_on": {
+            "format": "date",
+            "title": "Anchor On",
+            "type": "string"
+          },
+          "assign_mode": {
+            "enum": [
+              "person",
+              "rotation",
+              "open"
+            ],
+            "title": "Assign Mode",
+            "type": "string"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_done_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Done On"
+          },
+          "list_id": {
+            "title": "List Id",
+            "type": "integer"
+          },
+          "missed": {
+            "title": "Missed",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "overdue_days": {
+            "title": "Overdue Days",
+            "type": "integer"
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resume_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume On"
+          },
+          "rotation": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rotation",
+            "type": "array"
+          },
+          "rotation_pos": {
+            "title": "Rotation Pos",
+            "type": "integer"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleRead"
+          },
+          "series_due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Due"
+          },
+          "status": {
+            "enum": [
+              "overdue",
+              "today",
+              "soon",
+              "later",
+              "paused",
+              "someday",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stored_due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stored Due On"
+          },
+          "stored_series_due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stored Series Due"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "list_id",
+          "title",
+          "note",
+          "rule",
+          "anchor_on",
+          "series_due",
+          "due_on",
+          "stored_series_due",
+          "stored_due_on",
+          "resume_on",
+          "rest",
+          "last_done_on",
+          "closed",
+          "assign_mode",
+          "assignee_id",
+          "rotation",
+          "rotation_pos",
+          "status",
+          "overdue_days",
+          "missed",
+          "version"
+        ],
+        "title": "TaskRead",
+        "type": "object"
+      },
+      "TaskUpdate": {
+        "description": "Only the fields sent change. A new rule or anchor_on starts the series again from\nanchor_on (default today).",
+        "properties": {
+          "anchor_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor On"
+          },
+          "assign_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "person",
+                  "rotation",
+                  "open"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assign Mode"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "clear_due_on": {
+            "default": false,
+            "title": "Clear Due On",
+            "type": "boolean"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "list_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Id"
+          },
+          "next_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next User Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rotation": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotation"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleWrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "TaskUpdate",
         "type": "object"
       },
       "TickRead": {
@@ -399,6 +1454,185 @@
         "x-stability": "stable"
       }
     },
+    "/v1/connect/token": {
+      "delete": {
+        "description": "The key that asks ends itself, whatever it may do.\n\nKey for other apps: any.",
+        "operationId": "disconnect_v1_connect_token_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Disconnect",
+        "tags": [
+          "connect"
+        ],
+        "x-stability": "stable"
+      },
+      "post": {
+        "description": "The overview's server collects the key with the one-time code and the secret behind the\nchallenge. Without a session: the two are the proof.",
+        "operationId": "exchange_v1_connect_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectExchange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connected"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Exchange",
+        "tags": [
+          "connect"
+        ],
+        "x-stability": "stable"
+      }
+    },
+    "/v1/groups/{group_id}/board": {
+      "get": {
+        "description": "Everything the app shows on Today and in the lists, in one answer it can keep offline.\n\nKey for other apps: scope `tasks`.",
+        "operationId": "read_board_v1_groups__group_id__board_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "tasks"
+            ]
+          }
+        ],
+        "summary": "Read Board",
+        "tags": [
+          "tasks"
+        ],
+        "x-stability": "stable"
+      }
+    },
+    "/v1/groups/{group_id}/completions/{completion_id}/undo": {
+      "post": {
+        "description": "Undoes the latest entry of a task, as long as nothing changed the task since.\n\nKey for other apps: scope `tasks`.",
+        "operationId": "undo_v1_groups__group_id__completions__completion_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "completion_id",
+            "required": true,
+            "schema": {
+              "title": "Completion Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskActionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "tasks"
+            ]
+          }
+        ],
+        "summary": "Undo",
+        "tags": [
+          "tasks"
+        ],
+        "x-stability": "stable"
+      }
+    },
     "/v1/groups/{group_id}/days": {
       "get": {
         "description": "Several days of the household (at most 62) for other apps: what was ticked off and what falls\ndue, with the further dates of what repeats. Stable; a key with the scope \"read\" reaches it.\n\nKey for other apps: scope `read`.",
@@ -491,6 +1725,86 @@
         "x-stability": "stable"
       }
     },
+    "/v1/groups/{group_id}/tasks": {
+      "post": {
+        "description": "Key for other apps: scope `tasks`.",
+        "operationId": "create_task_v1_groups__group_id__tasks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "tasks"
+            ]
+          }
+        ],
+        "summary": "Create Task",
+        "tags": [
+          "tasks"
+        ],
+        "x-stability": "stable"
+      }
+    },
     "/v1/groups/{group_id}/tasks.ics": {
       "get": {
         "description": "The tasks of whoever asks as a calendar to subscribe to: every task that is theirs an\nall-day event on the day it is due, with the further dates of what repeats for eight weeks.\nWith a key of the scope \"calendar\", which a calendar app may also send as ?key=.\n\nKey for other apps: scope `calendar`.",
@@ -557,6 +1871,330 @@
           }
         ],
         "summary": "Read Calendar",
+        "tags": [
+          "tasks"
+        ],
+        "x-stability": "stable"
+      }
+    },
+    "/v1/groups/{group_id}/tasks/{task_id}": {
+      "patch": {
+        "description": "Key for other apps: scope `tasks`.",
+        "operationId": "update_task_v1_groups__group_id__tasks__task_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "tasks"
+            ]
+          }
+        ],
+        "summary": "Update Task",
+        "tags": [
+          "tasks"
+        ],
+        "x-stability": "stable"
+      }
+    },
+    "/v1/groups/{group_id}/tasks/{task_id}/done": {
+      "post": {
+        "description": "Ticks the task off for the person it counts for (default: whom it is for, or whoever taps).\n\nKey for other apps: scope `tasks`.",
+        "operationId": "done_v1_groups__group_id__tasks__task_id__done_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoneWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskActionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "tasks"
+            ]
+          }
+        ],
+        "summary": "Done",
+        "tags": [
+          "tasks"
+        ],
+        "x-stability": "stable"
+      }
+    },
+    "/v1/groups/{group_id}/tasks/{task_id}/postpone": {
+      "post": {
+        "description": "Key for other apps: scope `tasks`.",
+        "operationId": "postpone_v1_groups__group_id__tasks__task_id__postpone_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostponeWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskActionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "tasks"
+            ]
+          }
+        ],
+        "summary": "Postpone",
+        "tags": [
+          "tasks"
+        ],
+        "x-stability": "stable"
+      }
+    },
+    "/v1/groups/{group_id}/tasks/{task_id}/skip": {
+      "post": {
+        "description": "Key for other apps: scope `tasks`.",
+        "operationId": "skip_v1_groups__group_id__tasks__task_id__skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskActionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "tasks"
+            ]
+          }
+        ],
+        "summary": "Skip",
         "tags": [
           "tasks"
         ],
