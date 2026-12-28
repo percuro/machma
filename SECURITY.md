@@ -8,7 +8,7 @@ Include what you found, how to reproduce it, and the version (`GET /api/health` 
 
 ## Supported versions
 
-Only the latest release receives security fixes. Updating is a `docker compose pull && docker compose up -d` (see [docs/self-hosting.md](docs/self-hosting.md)).
+Only the latest release receives security fixes. Updating is a higher version in `compose.yaml` and a `docker compose pull && docker compose up -d` (see [docs/self-hosting.md](docs/self-hosting.md)).
 
 ## Scope notes
 

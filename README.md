@@ -4,7 +4,7 @@
 
 A small, self-hosted web app for a household's chores: what comes back every day, week, month or quarter, who does it, and what is due today. Share lists with the people you live with, hand tasks to one person or take turns, and tick things off with one tap, also without a connection.
 
-> Status: **before 0.1.** Everything listed here works and is tested; the first release follows after a trial in the author's household.
+> Status: **0.1.0-rc.12**, a pre-release, in daily use in the author's household. Everything listed here works and is tested; 0.1.0 follows after the trial.
 
 ## What it does
 
@@ -25,7 +25,7 @@ A small, self-hosted web app for a household's chores: what comes back every day
 - **Households with roles:** every person has their own login; admins invite others with a one-time link. A person can be in several households.
 - **Login through your own provider** (optional): Authelia, Authentik, Pocket ID, Keycloak or any other OpenID Connect provider, next to passwords or instead of them. See [docs/oidc.md](docs/oidc.md).
 - **Optional e-mail:** forgot password, confirmed addresses, invitations by mail. Without it, everything works with links.
-- **Keys for other apps:** a start page such as vorzimma, Home Assistant or a shortcut can read what is due today, with a key that can do nothing else. See [docs/api.md](docs/api.md).
+- **Keys for other apps:** a start page such as [vorzimma](https://github.com/percuro/vorzimma), Home Assistant or a shortcut can read what is due today, with a key that can do nothing else. See [docs/api.md](docs/api.md).
 - **Your data stays yours:** see and log out your devices, download what is stored about your account, or delete it.
 - **German and English**, light and dark, installable on iPhone, Android and desktop.
 - **Small footprint:** one container, one SQLite file, no external services.
@@ -51,7 +51,7 @@ A small, self-hosted web app for a household's chores: what comes back every day
 
 ## Sibling projects
 
-[fahrma](https://github.com/percuro/fahrma), a cost tracker for shared cars, and [pomale](https://github.com/percuro/pomale), a habit tracker, are by the same author: hosted the same way, under the same license, and built with the same [design language](docs/design-language.md) in a different character. machma started from the accounts and households of its siblings.
+[vorzimma](https://github.com/percuro/vorzimma) (the household's overview), [kochma](https://github.com/percuro/kochma) (kitchen), [pomale](https://github.com/percuro/pomale) (habits), [fahrma](https://github.com/percuro/fahrma) (shared cars), [rennma](https://github.com/percuro/rennma) (training), [leistma](https://github.com/percuro/leistma) (money and pension) and [teilma](https://github.com/percuro/teilma) (shared expenses) are by the same author: hosted the same way, under the same license, and built with the same [design language](docs/design-language.md) in a different character. Each works on its own; together they show the day in vorzimma ([how to set them up](https://github.com/percuro/vorzimma/blob/main/docs/suite.md)). machma started from the accounts and households of its siblings.
 
 ## License
 

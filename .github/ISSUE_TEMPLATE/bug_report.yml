@@ -18,7 +18,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Shown by GET /api/health and at the bottom of the group page
+      description: Shown at the bottom of the profile and by GET /api/health
     validations:
       required: true
   - type: input

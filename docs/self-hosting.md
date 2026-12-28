@@ -92,12 +92,13 @@ Forward everything to port 8000 and pass `Host`, `X-Forwarded-For` and `X-Forwar
 
 ```bash
 docker compose exec -T app python -m app.cli.dump_sql > backup-$(date +%F).sql   # backup first
+# raise the version of the image in compose.yaml, then:
 docker compose pull
 docker compose up -d
 docker compose logs --tail=50 app
 ```
 
-Database migrations run automatically when the container starts. The image tag `:0` follows all 0.x releases; pin a specific version (e.g. `:0.1.0`) if you prefer to update deliberately. Read the [changelog](../CHANGELOG.md) before updating. Every release is tested as an update from the first release (0.1) and from the one before it, with data: nothing is lost and everything still works (see [Development](development.md#upgrade-test)).
+Database migrations run automatically when the container starts. Up to 0.1.0 there are only pre-releases, and `compose.yaml` names one of them exactly: nothing changes until you raise it. From 0.1.0 on, the tag `:0` follows all 0.x releases. Read the [changelog](../CHANGELOG.md) before updating. Every version is tried as an update from the one before it, with data: nothing is lost and everything still works.
 
 Going back to an older release is only possible by restoring a backup.
 
@@ -106,10 +107,10 @@ Going back to an older release is only possible by restoring a backup.
 Release images are signed with [cosign](https://docs.sigstore.dev/) by the release workflow (keyless, no key to manage) and carry a build provenance attestation:
 
 ```bash
-cosign verify ghcr.io/percuro/machma:0.1.0 \
+cosign verify ghcr.io/percuro/machma:0.1.0-rc.12 \
   --certificate-identity-regexp '^https://github.com/percuro/machma/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-gh attestation verify oci://ghcr.io/percuro/machma:0.1.0 --repo percuro/machma
+gh attestation verify oci://ghcr.io/percuro/machma:0.1.0-rc.12 --repo percuro/machma
 ```
 
 This needs cosign 3 or newer: the signatures are stored in the newer Sigstore bundle format, and cosign 2 answers "no signatures found".
