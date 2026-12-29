@@ -15,13 +15,16 @@ SCOPE_TICK = "tick"
 # The household's lists with every open task: entering, changing, putting off and skipping. Only a
 # connection with the household's overview gets it (connect_service), no key made by hand
 SCOPE_TASKS = "tasks"
-SCOPES = (SCOPE_READ, SCOPE_TICK, SCOPE_TASKS, SCOPE_CALENDAR)
+# Making a one-time link into the household for somebody the overview invites (connect_service.invite).
+# Also only for a connection, and only from somebody who may invite here themselves
+SCOPE_INVITE = "invite"
+SCOPES = (SCOPE_READ, SCOPE_TICK, SCOPE_TASKS, SCOPE_CALENDAR, SCOPE_INVITE)
 
 
 class ApiToken(Base):
     """A key for another app (a start page, a shortcut): reads one household's day for its owner,
-    with "tick" ticks its tasks off and with "tasks" enters and changes them; nothing else (see
-    token_service). Only its hash is stored."""
+    with "tick" ticks its tasks off, with "tasks" enters and changes them and with "invite" lets
+    somebody into the household; nothing else (see token_service). Only its hash is stored."""
 
     __tablename__ = "api_tokens"
 

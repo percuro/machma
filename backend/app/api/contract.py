@@ -35,6 +35,7 @@ STABLE_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/v1/groups/{group_id}/completions/{completion_id}/undo"),
         ("POST", "/v1/connect/token"),
         ("DELETE", "/v1/connect/token"),
+        ("POST", "/v1/connect/invitations"),
     }
 )
 # Reachable with a key, but not frozen (see above)

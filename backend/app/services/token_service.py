@@ -1,5 +1,6 @@
 """Keys for other apps: a bearer key that reads one household's day for its owner, with the scope
-"tick" ticks its tasks off and with "tasks" enters and changes them; nothing else.
+"tick" ticks its tasks off, with "tasks" enters and changes them and with "invite" makes a one-time
+link into the household; nothing else.
 
 Deny by default: a key only reaches the routes in TOKEN_ROUTES, with the scope given there, and
 only in its own household. Account, household settings, keys and administration are never
@@ -18,7 +19,15 @@ from sqlalchemy.orm import Session
 from starlette.routing import compile_path
 
 from app.errors import AppError
-from app.models.api_token import SCOPE_CALENDAR, SCOPE_READ, SCOPE_TASKS, SCOPE_TICK, SCOPES, ApiToken
+from app.models.api_token import (
+    SCOPE_CALENDAR,
+    SCOPE_INVITE,
+    SCOPE_READ,
+    SCOPE_TASKS,
+    SCOPE_TICK,
+    SCOPES,
+    ApiToken,
+)
 from app.models.group import Membership
 from app.models.user import User
 from app.services import security_log
@@ -49,6 +58,8 @@ TOKEN_ROUTES: dict[tuple[str, str], str] = {
     # Ticks of what is not due yet or has no date; what is due goes through /ticks
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/done"): SCOPE_TASKS,
     ("POST", "/v1/groups/{group_id}/completions/{completion_id}/undo"): SCOPE_TASKS,
+    # Only as long as the key's owner may invite here themselves (connect_service.invite)
+    ("POST", "/v1/connect/invitations"): SCOPE_INVITE,
     # A key can end itself: the overview does it when the person disconnects there
     ("DELETE", "/v1/connect/token"): ANY_SCOPE,
 }

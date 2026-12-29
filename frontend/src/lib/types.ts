@@ -326,7 +326,7 @@ export interface ApiKey {
   label: string;
   group_id: number;
   group_name: string;
-  scopes: ('read' | 'tick' | 'tasks' | 'calendar')[];
+  scopes: ('read' | 'tick' | 'tasks' | 'invite' | 'calendar')[];
   created_at: string;
   last_used_at: string | null;
   expires_at: string | null;

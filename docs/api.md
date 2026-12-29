@@ -123,9 +123,25 @@ curl -X POST https://chores.example.org/api/v1/connect/token -H "Content-Type: a
 
 A wrong secret uses the code up. Scopes this version does not know are left out, so an older machma can be connected with a newer start page. `DELETE /api/v1/connect/token` with the key itself revokes it: that is how a start page ends the connection from its side.
 
+### Inviting somebody from there
+
+From 1.0.0-rc.1. An admin of a household can let the start page bring others into it: then one invitation, made there, is enough for all the apps of the household.
+
+1. The start page also asks for `invite`. machma says so in words, and only to an admin of the household chosen; for everybody else the scope is left out of the answer. A key made by hand never has it.
+2. When the invited person gets to machma, the start page's server fetches a one-time link for them with the admin's key. It leads into the household of the key, as a member, and is valid for half an hour:
+
+```sh
+curl -X POST https://chores.example.org/api/v1/connect/invitations -H "Authorization: Bearer ak_…"
+# 201 {"token": "…", "expires_at": "2026-12-29T10:30:00"}
+```
+
+3. It opens `/connect` for them as above, with `&invite=<token>` and, if it likes, `&name=…&username=…` as suggestions. machma shows one page: which household, what the start page may do, and one button that makes the account (with the login provider or a password), joins and connects. Somebody with an account joins with that one.
+
+At most 20 links a day for each key. It stops working as soon as the owner of the key is no admin of the household any more, or the key is revoked; what it made stands in the security log.
+
 ## Stability
 
-`GET /health`, `GET …/today`, `GET …/days`, `PUT` and `DELETE …/ticks/{date}`, `GET …/tasks.ics`, the addresses of **tasks** and `POST` and `DELETE /connect/token` are stable: fields are only added, never removed or changed, and a test compares them with the first release on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
+`GET /health`, `GET …/today`, `GET …/days`, `PUT` and `DELETE …/ticks/{date}`, `GET …/tasks.ics`, the addresses of **tasks**, `POST` and `DELETE /connect/token` and `POST /connect/invitations` are stable: fields are only added, never removed or changed, and a test compares them with the first release on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
 
 ## Errors
 
@@ -138,6 +154,7 @@ Errors come as `{"detail": {"code": "…", "params": {…}, "message": "…"}}`.
 | 403 | `token_not_allowed` | A key cannot use this address |
 | 403 | `token_missing_scope` | The key may not do this (`params.scope`) |
 | 403 | `token_other_group` | The key is for another household |
+| 403 | `admin_only` | Only an admin of the household can invite: the owner of the key is none (any more) |
 | 404 | `connect_off` | `VORZIMMA_URL` is not set |
 | 404 | `group_not_found` | The person is not (any more) in this household |
 | 404 | `task_not_found` | There is no such task (any more) |
@@ -150,4 +167,4 @@ Errors come as `{"detail": {"code": "…", "params": {…}, "message": "…"}}`.
 | 422 | `date_out_of_range` | `date` is neither today nor tomorrow (`params.today`) |
 | 422 | `invalid_range` | `to` is before `from` |
 | 422 | `range_too_long` | More than 62 days at once |
-| 429 | `too_many_attempts` | Too many wrong keys from this address (valid ones go on); wait a quarter of an hour |
+| 429 | `too_many_attempts` | Too many wrong keys from this address (valid ones go on): wait a quarter of an hour. With `POST /connect/invitations`: 20 links in a day |

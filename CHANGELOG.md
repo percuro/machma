@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc.1 (unreleased)
+
+- **One invitation for all apps:** an admin of a household who connects vorzimma can let it invite others into this household. Whoever gets an invitation in vorzimma then comes to a single page here: it says which household it is and what vorzimma may do, makes the account and connects, in one go. Before, that was a link of its own, an account and connecting, one after the other. See [docs/api.md](docs/api.md#inviting-somebody-from-there).
+- **An invitation with an account that is there:** opened with the login provider, a link into a household no longer says that this login already belongs to an account; it joins with that account.
+- After logging in with the provider, the page that was asked for opens, not always today's.
+- No migration.
+
 ## 0.1.0-rc.13 (2026-12-28)
 
 - Fixed: *Connect* said that the household was not found when this device still remembered the account from before the household was made, until the page was loaded again. The same for new keys and calendar links.
