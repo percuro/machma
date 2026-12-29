@@ -17,6 +17,8 @@ class TodayTask(BaseModel):
     overdue_days: int
     # Whom it is for now: the person or whose turn it is; None = anyone
     turn_name: str | None
+    # It is for the person who asks (whose key it is): theirs, their turn, or taken on by them
+    mine: bool
 
 
 class Person(BaseModel):

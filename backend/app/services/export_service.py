@@ -95,5 +95,6 @@ def _task(task: Task) -> dict:
         "assignee_id": task.assignee_id,
         "rotation": [row.user_id for row in task.rotation],
         "rotation_pos": task.rotation_pos,
+        "steps": [step.title for step in task.steps],
         "created_by": task.created_by,
     }

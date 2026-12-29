@@ -251,6 +251,13 @@ export interface TaskList {
   version: number;
 }
 
+/** A step of a task; its tick holds until the task is done or skipped */
+export interface TaskStep {
+  id: number;
+  title: string;
+  done: boolean;
+}
+
 export interface Task {
   id: number;
   list_id: number;
@@ -272,14 +279,17 @@ export interface Task {
   last_done_on: string | null;
   closed: boolean;
   assign_mode: AssignMode;
-  /** Who it is for now: the person, whose turn it is, or null (anyone) */
+  /** Who it is for now: the person, whose turn it is, who took it, or null (anyone) */
   assignee_id: number | null;
+  /** A task open to anyone that someone took, for this date only */
+  taken_by: number | null;
   rotation: number[];
   rotation_pos: number;
   status: DueStatus;
   overdue_days: number;
   /** Further dates of a fixed series that passed since the one that is due */
   missed: number;
+  steps: TaskStep[];
   version: number;
 }
 
@@ -294,6 +304,8 @@ export interface Completion {
   done_at: string;
   /** Whom it counts for (a child, when a parent ticks it off) */
   done_by: number | null;
+  /** Who else did it; it counts for them as well */
+  done_with: number[];
   /** Who tapped */
   recorded_by: number | null;
 }
@@ -301,6 +313,12 @@ export interface Completion {
 export interface TaskResult {
   task: Task;
   completion: Completion | null;
+}
+
+/** What piled up, moved to new days; ``left`` was changed by someone in between */
+export interface SpreadResult {
+  tasks: Task[];
+  left: number[];
 }
 
 export interface Board {

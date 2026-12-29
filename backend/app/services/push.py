@@ -170,6 +170,8 @@ class Message:
     url: str
     # Notifications with the same tag replace each other on the device
     tag: str
+    # The number on the app's icon from then on; none leaves it as it is
+    badge: int | None = None
 
 
 @dataclass(frozen=True)

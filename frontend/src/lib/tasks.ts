@@ -40,19 +40,24 @@ export function storedState(task: Task): RecurrenceState {
 }
 
 /**
- * A board kept on the device by a version before pauses: the dates shown were the dates kept,
- * nothing was paused and nobody away.
+ * A board kept on the device by an older version. Before pauses the dates shown were the dates
+ * kept, nothing was paused and nobody away; before 1.0 nobody took a task and none had steps.
  */
 export function upgradeBoard(board: Board): Board {
-  if (board.absences && board.tasks.every((task) => task.stored_due_on !== undefined)) return board;
+  const current = (task: Task) => task.stored_due_on !== undefined && task.steps !== undefined;
+  if (board.absences && board.tasks.every(current) && board.recent.every((entry) => entry.done_with !== undefined)) return board;
   return {
     ...board,
     absences: board.absences ?? [],
-    tasks: board.tasks.map((task) =>
-      task.stored_due_on !== undefined
-        ? task
-        : { ...task, stored_series_due: task.series_due, stored_due_on: task.due_on, resume_on: null, rest: null },
-    ),
+    recent: board.recent.map((entry) => ({ ...entry, done_with: entry.done_with ?? [] })),
+    tasks: board.tasks.map((task) => ({
+      ...task,
+      ...(task.stored_due_on === undefined
+        ? { stored_series_due: task.series_due, stored_due_on: task.due_on, resume_on: null, rest: null }
+        : {}),
+      taken_by: task.taken_by ?? null,
+      steps: task.steps ?? [],
+    })),
   };
 }
 
@@ -82,8 +87,9 @@ export function turnNow(task: Task, here: Presence): Turn | null {
   return found ? { index: found[0], userId: found[1] } : null;
 }
 
-/** Who the task is for now: the person (while a member), whose turn it is, or nobody in particular. */
+/** Who the task is for now: the person (while a member), whose turn it is, who took it, or nobody in particular. */
 export function assigneeNow(task: Task, here: Presence): number | null {
+  if (task.assign_mode === 'open') return task.taken_by !== null && here.active.has(task.taken_by) ? task.taken_by : null;
   if (task.assign_mode === 'person') return task.assignee_id !== null && here.active.has(task.assignee_id) ? task.assignee_id : null;
   return turnNow(task, here)?.userId ?? null;
 }
@@ -118,6 +124,8 @@ export interface Tick {
   on: string;
   /** Whom it counts for; null: the person it is for, or whoever taps */
   doneBy: number | null;
+  /** Who else did it: it counts for each of them */
+  doneWith?: number[];
 }
 
 /** Whom a tick counts for when nobody says otherwise. */
@@ -133,7 +141,7 @@ export function tickLocally(task: Task, tick: Tick, here: Presence, me: number):
   if (tick.kind === 'done') {
     const turn = turnNow(task, here);
     // The turn passes on only when the person whose turn it was gets the credit
-    rotate = turn !== null && (tick.doneBy ?? creditFor(task, here, me)) === turn.userId;
+    rotate = turn !== null && [tick.doneBy ?? creditFor(task, here, me), ...(tick.doneWith ?? [])].includes(turn.userId);
     if (rotate && turn) state = { ...state, rotation_pos: turn.index };
   }
   const after = advance(state, task.rule, task.anchor_on, { kind: tick.kind, on: tick.on, rotate });
@@ -147,6 +155,9 @@ export function tickLocally(task: Task, tick: Tick, here: Presence, me: number):
       last_done_on: after.last_done_on,
       rotation_pos: after.rotation_pos,
       closed: after.closed,
+      // Both were for the date that is over now
+      taken_by: null,
+      steps: task.steps.map((step) => ({ ...step, done: false })),
       version: task.version + 1,
     },
     here,

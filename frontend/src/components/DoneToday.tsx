@@ -13,8 +13,9 @@ export function DoneToday({ entries, ticking }: { entries: DoneEntry[]; ticking:
   const said = (entry: DoneEntry) => {
     if (entry.queuedId) return t.today.waiting;
     if (entry.kind === 'skipped') return t.distribution.skipped;
-    const by = entry.recordedBy !== null && entry.recordedBy !== entry.doneBy ? [t.distribution.recordedBy(name(entry.recordedBy))] : [];
-    return [name(entry.doneBy), ...by].join(' · ');
+    const people = [entry.doneBy, ...entry.doneWith];
+    const by = entry.recordedBy !== null && !people.includes(entry.recordedBy) ? [t.distribution.recordedBy(name(entry.recordedBy))] : [];
+    return [t.rule.list(people.map(name)), ...by].join(' · ');
   };
   const takeBack = (entry: DoneEntry) => {
     if (entry.queuedId) ticking.undo(entry.queuedId, gid);

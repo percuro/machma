@@ -91,7 +91,8 @@ def dates_of(task: Task, here: Presence, until: date) -> list[tuple[date, int | 
         elif task.assign_mode == ASSIGN_PERSON:
             who = task.assignee_id if task.assignee_id in here.active else None
         else:
-            who = None
+            # Whoever took it did so for the date it stands at, not for the ones that follow
+            who = None if found else task_service.taken_by(task, here)
         found.append((shown.due_on, who))
         last = on
         if once:

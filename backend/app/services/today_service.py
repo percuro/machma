@@ -111,6 +111,7 @@ def days_of(ctx: GroupContext, start: date, end: date, today: date) -> dict:
                 "due_on": due_on,
                 "overdue_days": (day - due_on).days,
                 "turn_name": names.get(person),
+                "mine": person == ctx.user.id,
                 "expected": later,
             }
             for task, day, due_on, person, later in due
@@ -188,6 +189,7 @@ def day_of(ctx: GroupContext, day: date, today: date) -> dict:
                 "due_on": due_on,
                 "overdue_days": max((day - due_on).days, 0),
                 "turn_name": names.get(assignee),
+                "mine": assignee == ctx.user.id,
             }
             for task, due_on, assignee in shown
         ],

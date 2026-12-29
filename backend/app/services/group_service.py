@@ -12,7 +12,7 @@ from app.models.api_token import ApiToken
 from app.models.audit import AuditEntry
 from app.models.group import ROLE_ADMIN, Group, Invite, Membership
 from app.models.idempotency import IdempotencyKey
-from app.models.task import Completion, Task, TaskList, TaskRotation
+from app.models.task import Completion, CompletionPartner, Task, TaskList, TaskRotation, TaskStep, TaskTake
 from app.models.user import User
 from app.schemas.group import GroupUpdate
 from app.services.access import GroupContext
@@ -229,8 +229,11 @@ def delete_group_data(db: Session, group_id: int) -> None:
     # Keys for other apps reach only this household
     db.execute(delete(ApiToken).where(ApiToken.group_id == group_id))
     db.execute(delete(Absence).where(Absence.group_id == group_id))
+    db.execute(delete(CompletionPartner).where(CompletionPartner.group_id == group_id))
     db.execute(delete(Completion).where(Completion.group_id == group_id))
     db.execute(delete(TaskRotation).where(TaskRotation.group_id == group_id))
+    db.execute(delete(TaskTake).where(TaskTake.group_id == group_id))
+    db.execute(delete(TaskStep).where(TaskStep.group_id == group_id))
     db.execute(delete(Task).where(Task.group_id == group_id))
     db.execute(delete(TaskList).where(TaskList.group_id == group_id))
     db.execute(delete(AuditEntry).where(AuditEntry.group_id == group_id))

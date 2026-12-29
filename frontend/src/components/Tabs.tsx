@@ -16,11 +16,13 @@ interface TabsProps<T extends string> {
   labels: Record<T, string>;
   /** Name of the tab list for screen readers */
   label: string;
+  /** Beside the tabs, for what holds in all of them */
+  aside?: ReactNode;
   children: (tab: T) => ReactNode;
 }
 
 /** Tabs pattern: arrow keys move between tabs, Home/End jump to the ends. */
-export function Tabs<T extends string>({ id, tabs, labels, label, children }: TabsProps<T>) {
+export function Tabs<T extends string>({ id, tabs, labels, label, aside, children }: TabsProps<T>) {
   const [tab, select] = useTab(tabs);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -36,25 +38,28 @@ export function Tabs<T extends string>({ id, tabs, labels, label, children }: Ta
 
   return (
     <>
-      <div className="tabs-inline" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
-        {tabs.map((key, i) => (
-          <button
-            key={key}
-            ref={(el) => {
-              buttons.current[i] = el;
-            }}
-            id={`${id}-tab-${key}`}
-            type="button"
-            role="tab"
-            className="chip"
-            aria-selected={tab === key}
-            aria-controls={`${id}-panel`}
-            tabIndex={tab === key ? 0 : -1}
-            onClick={() => select(key)}
-          >
-            {labels[key]}
-          </button>
-        ))}
+      <div className="tabs-row">
+        <div className="tabs-inline" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+          {tabs.map((key, i) => (
+            <button
+              key={key}
+              ref={(el) => {
+                buttons.current[i] = el;
+              }}
+              id={`${id}-tab-${key}`}
+              type="button"
+              role="tab"
+              className="chip"
+              aria-selected={tab === key}
+              aria-controls={`${id}-panel`}
+              tabIndex={tab === key ? 0 : -1}
+              onClick={() => select(key)}
+            >
+              {labels[key]}
+            </button>
+          ))}
+        </div>
+        {aside}
       </div>
       <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`}>
         {children(tab)}

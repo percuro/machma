@@ -28,6 +28,8 @@ export interface TickAction {
   on: string;
   /** Whom it counts for, when someone said so; otherwise the server decides */
   doneBy: number | null;
+  /** Who else did it; a tick kept by a version before 1.0 has none */
+  doneWith?: number[];
 }
 
 export type QueuedTick = Queued<TickAction>;
@@ -60,11 +62,6 @@ export function clearTicks(): void {
 /** Take a refused tick over anyway, on the task as it is now. */
 export function retryTick(id: string, task: Task): void {
   outbox.retry(id, (action) => ({ ...action, version: task.version, occurrence: task.due_on }));
-}
-
-/** Count a tick that still waits for someone else. */
-export function creditTick(id: string, doneBy: number): void {
-  outbox.retry(id, (action) => ({ ...action, doneBy }));
 }
 
 export type TakeBack = { waiting: true } | { completionId: number } | { unknown: true };
@@ -104,7 +101,7 @@ export function applyTicks(board: Board, waiting: QueuedTick[], here: Presence, 
       if (task.id !== action.taskId || task.closed || task.version !== action.version) return task;
       try {
         changed = true;
-        return tickLocally(task, { kind: action.kind, on: action.on, doneBy: action.doneBy }, here, me);
+        return tickLocally(task, { kind: action.kind, on: action.on, doneBy: action.doneBy, doneWith: action.doneWith }, here, me);
       } catch {
         // A one-off task cannot be skipped: the server will say so
         return task;
@@ -132,7 +129,7 @@ async function send(queued: QueuedTick): Promise<Outcome> {
   const action = queued.action;
   const body =
     action.kind === 'done'
-      ? { version: action.version, occurrence: action.occurrence, done_on: action.on, done_by: action.doneBy }
+      ? { version: action.version, occurrence: action.occurrence, done_on: action.on, done_by: action.doneBy, done_with: action.doneWith ?? [] }
       : { version: action.version, occurrence: action.occurrence };
   try {
     const { data } = await apiRequest<TaskResult>(`/v1/groups/${queued.groupId}/tasks/${action.taskId}/${action.kind}`, {

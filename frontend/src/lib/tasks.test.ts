@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RULE } from './recurrence';
 import { task } from '../test/tasks';
-import { assigneeNow, byDue, currentTurn, initials, listSection, matches, onDay, presenceOf, tickLocally, upgradeBoard } from './tasks';
+import { assigneeNow, byDue, creditFor, currentTurn, initials, listSection, matches, onDay, presenceOf, tickLocally, upgradeBoard } from './tasks';
 
 // Tuesday, 1 December 2026
 const TODAY = '2026-12-01';
@@ -107,6 +107,38 @@ describe('pauses and absences on the device', () => {
     expect(after.due_on).toBe('2026-12-08');
     const current = upgradeBoard(board);
     expect(current).toBe(board);
+  });
+
+  it('reads a board kept by a version before tasks were taken and had steps', () => {
+    const old: Record<string, unknown> = { ...task(), stored_due_on: '2026-12-03' };
+    for (const field of ['taken_by', 'steps']) delete old[field];
+    const recent = [{ id: 1, task_id: 10, kind: 'done' }];
+    const board = upgradeBoard({ today: TODAY, lists: [], tasks: [old as never], recent, absences: [] } as never);
+    expect([board.tasks[0].taken_by, board.tasks[0].steps, board.tasks[0].stored_due_on]).toEqual([null, [], '2026-12-03']);
+    expect(board.recent[0].done_with).toEqual([]);
+    expect(upgradeBoard(board)).toBe(board);
+  });
+});
+
+describe('done by several, taken by one', () => {
+  it('a task anyone can do is for whoever took it, until it is done', () => {
+    const taken = onDay(task({ taken_by: SAM, steps: [{ id: 1, title: 'Spiegel', done: true }] }), here);
+    expect([taken.assignee_id, creditFor(taken, here, ALEX)]).toEqual([SAM, SAM]);
+    const after = tickLocally(taken, { kind: 'done', on: TODAY, doneBy: null }, here, ALEX);
+    expect([after.taken_by, after.assignee_id, after.steps[0].done]).toEqual([null, null, false]);
+  });
+
+  it('whoever took it and left no longer has it', () => {
+    expect(onDay(task({ taken_by: 77 }), here).assignee_id).toBe(null);
+  });
+
+  it('the turn passes on when the person whose turn it is helped', () => {
+    const turn = onDay(inTurns, here);
+    const other = [ALEX, SAM, EMMA].find((id) => id !== turn.assignee_id)!;
+    const alone = tickLocally(turn, { kind: 'done', on: TODAY, doneBy: other }, here, other);
+    const together = tickLocally(turn, { kind: 'done', on: TODAY, doneBy: other, doneWith: [turn.assignee_id!] }, here, other);
+    expect(alone.assignee_id).toBe(turn.assignee_id);
+    expect(together.assignee_id).not.toBe(turn.assignee_id);
   });
 });
 

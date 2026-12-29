@@ -75,7 +75,7 @@ function useAccept(token: string, stay = false) {
       apiFetch<Accepted>('/v1/invites/accept', { method: 'POST', body: JSON.stringify({ token, ...fields }) }),
     onSuccess: async ({ group_id }) => {
       // Leave the page first: asking about the used-up link again would count as a wrong token
-      if (!stay) navigate(group_id ? `/g/${group_id}` : '/', { replace: true });
+      if (!stay) navigate(group_id ? `/g/${group_id}/today?joined=1` : '/', { replace: true });
       await queryClient.invalidateQueries({ queryKey: ME_KEY });
       if (!stay) queryClient.removeQueries({ queryKey: ['invite', token] });
     },

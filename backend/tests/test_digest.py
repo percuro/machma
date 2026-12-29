@@ -103,6 +103,17 @@ class DigestTest(DigestMixin, unittest.TestCase):
         self.assertEqual(alex["body"], "Fenster, Bad putzen und Blumen · 1 überfällig")
         [sam] = self.digests(self.sam_device)
         self.assertEqual((sam["title"], sam["body"]), ("Today: 1 task", "Rasen"))
+        # The number on the icon counts one's own, not what is open to anyone
+        self.assertEqual((alex["badge"], sam["badge"]), (2, 1))
+
+    def test_what_somebody_took_on_is_theirs(self):
+        task = self.task("Blumen", assign_mode="open")
+        self.assertEqual(self.sam.put(f"{self.base}/tasks/{task['id']}/take").status_code, 200)
+        self.subscribe(self.sam, self.sam_device)
+        self.settings(self.sam, digest_open=False)
+        self.remind(utc(2026, 11, 24, 6, 0))
+        self.assertEqual([m["body"] for m in self.digests(self.sam_device)], ["Blumen"])
+        self.assertEqual(self.digests(self.alex_device), [])
 
     def test_nothing_due_no_message_and_no_late_one(self):
         self.task("Später", due_on=date(2026, 11, 26), assign_mode="person", assignee_id=self.alex_id)

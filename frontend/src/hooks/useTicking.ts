@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFeedback } from '../components/feedback-context';
 import { useT } from '../i18n';
-import { apiFetch, errorText } from '../lib/api';
+import { ApiError, apiFetch, errorText } from '../lib/api';
 import { creditFor } from '../lib/tasks';
 import { takeBack, undoCompletion } from '../lib/task-outbox';
 import type { Task, TaskResult } from '../lib/types';
@@ -26,6 +26,7 @@ export function useTicking(b: ReturnType<typeof useBoard>) {
   const put = usePutResult();
   const [question, setQuestion] = useState<CreditQuestion | null>(null);
   const gid = useGroupId();
+  const { refetch } = b.query;
   const name = useCallback((id: number) => b.members.find((m) => m.user_id === id)?.display_name ?? '?', [b.members]);
 
   /** Take a tick back; the task as it is afterwards (null: it was still waiting here). */
@@ -65,15 +66,15 @@ export function useTicking(b: ReturnType<typeof useBoard>) {
   );
 
   const done = useCallback(
-    (task: Task, doneBy: number | null = null, on?: string) => {
-      const queued = b.tick(task, 'done', doneBy, on);
+    (task: Task, doneBy: number | null = null, on?: string, doneWith: number[] = []) => {
+      const queued = b.tick(task, 'done', doneBy, on, doneWith);
       const credited = doneBy ?? creditFor(task, b.here, me.id);
       const undoAction = { label: t.tasks.undo, onClick: () => undo(queued.id, queued.groupId) };
-      if (credited === me.id) {
+      if (credited === me.id && doneWith.length === 0) {
         toast(t.tasks.done, [undoAction]);
       } else {
         const change = { label: t.tasks.change, onClick: () => setQuestion({ task, queuedId: queued.id }) };
-        toast(t.tasks.doneFor(name(credited)), [change, undoAction]);
+        toast(doneWith.length ? t.tasks.doneBy(t.rule.list([credited, ...doneWith].map(name))) : t.tasks.doneFor(name(credited)), [change, undoAction]);
       }
     },
     [b, me.id, t, toast, undo, name],
@@ -103,6 +104,27 @@ export function useTicking(b: ReturnType<typeof useBoard>) {
     [gid, put, toast, t],
   );
 
+  /** "I'll do it" for a task anyone can do, and giving it back. */
+  const take = useCallback(
+    (task: Task, on: boolean) => {
+      const send = (taking: boolean, offerUndo: boolean) =>
+        apiFetch<TaskResult>(`/v1/groups/${gid}/tasks/${task.id}/take`, { method: taking ? 'PUT' : 'DELETE' }).then(
+          (result) => {
+            put(gid, result);
+            const back = { label: t.tasks.undo, onClick: () => void send(!taking, false) };
+            toast(taking ? t.tasks.taken : t.tasks.released, offerUndo ? [back] : []);
+          },
+          (error: unknown) => {
+            toast(errorText(error));
+            // Someone else was faster: show who
+            if (error instanceof ApiError && error.status === 409) void refetch();
+          },
+        );
+      void send(on, on);
+    },
+    [gid, put, toast, t, refetch],
+  );
+
   /** The round button: ticks off, or opens a one-off task that is done again. */
   const toggle = useCallback(
     (task: Task) => (task.status === 'closed' ? reopen(task) : done(task)),
@@ -111,19 +133,19 @@ export function useTicking(b: ReturnType<typeof useBoard>) {
 
   /** The answer to the question for whom it counts. */
   const credit = useCallback(
-    (answer: CreditQuestion, userId: number) => {
+    (answer: CreditQuestion, userId: number, others: number[] = []) => {
       setQuestion(null);
       if (!answer.queuedId) {
-        done(answer.task, userId);
+        done(answer.task, userId, undefined, others);
         return;
       }
       takeBackTick(answer.queuedId, gid).then(
-        (now) => done(now ?? answer.task, userId),
+        (now) => done(now ?? answer.task, userId, undefined, others),
         (error: unknown) => toast(errorText(error)),
       );
     },
     [gid, done, takeBackTick, toast],
   );
 
-  return { done, skip, toggle, undo, undoLogged, question, ask: setQuestion, credit, close: () => setQuestion(null) };
+  return { done, skip, take, toggle, undo, undoLogged, question, ask: setQuestion, credit, close: () => setQuestion(null) };
 }

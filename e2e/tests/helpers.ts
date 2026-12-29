@@ -187,6 +187,8 @@ export const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'
 
 /** WCAG 2.2 AA violations of what the page shows now, as "label: rule (count) first element". */
 export async function axeViolations(page: Page, label: string): Promise<string[]> {
+  // From the top: what is scrolled half under the bar at the top would count as covered by it
+  await page.evaluate(() => window.scrollTo(0, 0));
   const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return result.violations.map((v) => `${label}: ${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')}`);
 }

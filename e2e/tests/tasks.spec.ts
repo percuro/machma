@@ -86,6 +86,8 @@ test('a list: one line adds a task, the sheet makes one that repeats in turns', 
   await page.getByRole('group', { name: 'Abstand' }).getByRole('button', { name: 'Abstand vergrößern' }).click();
   await expect(page.locator('.rule-says')).toContainText(/^Alle 2 Wochen am \w+\. Bleibt im Takt/);
   await expect(page.getByRole('list', { name: 'Nächste Termine' }).getByRole('listitem')).toHaveCount(3);
+  // What is rarely needed is one level down, with a line on what holds there
+  await page.getByText('ohne Notiz, ohne Schritte, Fester Termin').click();
   await page.getByRole('group', { name: 'Wovon der nächste Termin abhängt' }).getByRole('button', { name: 'Ab Erledigung' }).click();
   await expect(page.locator('.rule-says')).toContainText('2 Wochen nach Erledigung');
   await page.getByRole('group', { name: 'Wer es macht' }).getByRole('button', { name: 'Reihum' }).click();

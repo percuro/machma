@@ -5,8 +5,10 @@ import { CompletionRows } from '../components/CompletionRows';
 import { CreditSheet } from '../components/CreditSheet';
 import { useFeedback } from '../components/feedback-context';
 import { ChevronLeftIcon } from '../components/Icons';
+import { MoreFields } from '../components/MoreFields';
 import { queryState } from '../components/queryState';
-import { RuleEditor } from '../components/RuleEditor';
+import { RuleBase, RuleEditor } from '../components/RuleEditor';
+import { StepsEditor } from '../components/StepsEditor';
 import { WhoEditor } from '../components/WhoEditor';
 import { boardKey, useBoard, usePutResult } from '../hooks/useBoard';
 import { postponeDays, usePostpone } from '../hooks/usePostpone';
@@ -17,7 +19,7 @@ import { useT } from '../i18n';
 import { apiFetch, errorText } from '../lib/api';
 import { addDays } from '../lib/dates';
 import { newKey } from '../lib/ids';
-import { copyDraft, createBody, draftOf, freshDraft, missing, updateBody, type Draft } from '../lib/task-draft';
+import { copyDraft, createBody, draftOf, freshDraft, missing, stepsOf, updateBody, type Draft } from '../lib/task-draft';
 import type { Board, Completion, Task } from '../lib/types';
 
 /** A task: written new, or changed, with what else can be done with it and what was done. */
@@ -80,6 +82,9 @@ function TaskForm({ b, task, listId, copyOf }: { b: ReturnType<typeof useBoard>;
   const key = useRef(newKey());
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
   const lists = b.board!.lists.filter((list) => !list.archived || list.id === draft.listId);
+  const repeats = draft.freq !== 'once';
+  const steps = stepsOf(draft).length;
+  const holds = [draft.note ? t.tasks.hasNote : t.task.noNote, steps ? t.task.stepCount(steps) : t.task.noSteps, ...(repeats ? [draft.base === 'fixed' ? t.task.fixed : t.task.floating] : [])].join(', ');
 
   const save = useMutation({
     mutationFn: () =>
@@ -132,10 +137,14 @@ function TaskForm({ b, task, listId, copyOf }: { b: ReturnType<typeof useBoard>;
         </label>
         <RuleEditor draft={draft} task={task} set={set} />
         <WhoEditor draft={draft} task={task} members={b.members} active={b.active} me={me.id} set={set} />
-        <label className="field mt-1">
-          <span>{t.task.note}</span>
-          <textarea value={draft.note} onChange={(e) => set({ note: e.target.value })} maxLength={1000} rows={2} />
-        </label>
+        <MoreFields title={t.task.furtherFields} holds={holds} open={draft.base === 'floating' || Boolean(draft.note) || draft.steps.length > 0}>
+          <label className="field">
+            <span>{t.task.note}</span>
+            <textarea value={draft.note} onChange={(e) => set({ note: e.target.value })} maxLength={1000} rows={2} />
+          </label>
+          <StepsEditor draft={draft} set={set} />
+          {repeats && <RuleBase draft={draft} set={set} />}
+        </MoreFields>
         {(problem || save.isError) && (
           <p className="error" role="alert">
             {problem ?? errorText(save.error)}{' '}

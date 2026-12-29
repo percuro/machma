@@ -10,10 +10,11 @@ A small, self-hosted web app for a household's chores: what comes back every day
 
 - **Recurring tasks** daily, weekly on chosen days, every few weeks, monthly (the 15th, the last day, the second Tuesday), quarterly or yearly. Each task follows either a **fixed calendar** (bins out every Tuesday, rent on the 1st) or comes back **counted from when it was done** (the filter three months after the last change).
 - **Missed is one item, not a pile:** a fixed task that was not done shows once as overdue, not three times.
-- **One-off tasks** in the same lists.
-- **Who does it:** one person, **taking turns** (after each time the next one), or open to anyone. What was done and by whom is noted either way.
+- **One-off tasks** in the same lists, and **steps** within a task, ticked one by one.
+- **Who does it:** one person, **taking turns** (after each time the next one), or open to anyone. What was done and by whom is noted either way, also when several did it together. A task for anyone can be taken on, so the others know.
 - **Members without an account,** such as children: tasks can be theirs, others tick them off for them, and the work counts for them. Later they can take their place over with a personal link.
 - **Today at a glance:** overdue, today, soon; mine, everyone's or open to anyone. One line adds a task, a tap on a task offers done, another day or skip, and what was done today stays in sight and can be taken back.
+- **Starting afresh:** when much was left undone, it is spread over the next days, a few a day, instead of a wall of overdue tasks.
 - **The week ahead,** day by day, with the later dates of what repeats and whose turn it will be.
 - **Pauses and holidays:** a task rests until a day of your choice (the lawn in winter); a person or the whole household is entered as away, and nothing becomes overdue meanwhile, turns pass over whoever is away, and afterwards there is nothing to catch up on.
 - **Search** over all lists, by title and note.

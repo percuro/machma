@@ -17,6 +17,8 @@ export interface Draft {
   base: Base;
   /** Bit 0 = Monday; weekly tasks always name their days */
   weekdays: number;
+  /** Set by hand: until then the first day tapped takes the place of today's */
+  weekdaysTouched: boolean;
   monthMode: 'day' | 'nth';
   /** 1–31, or -1 for the last day */
   monthDay: number;
@@ -35,6 +37,10 @@ export interface Draft {
   rotation: number[];
   /** Whose turn it is next, when set by hand */
   nextUserId: number | null;
+  /** What belongs to it; one with an id was there before and keeps its tick */
+  steps: { id?: number; title: string }[];
+  /** Typed and not added yet */
+  newStep: string;
 }
 
 const day = (iso: string) => Number(iso.slice(8, 10));
@@ -49,6 +55,7 @@ export function freshDraft(today: string, listId: number): Draft {
     interval: 1,
     base: 'fixed',
     weekdays: 1 << weekdayIndex(today),
+    weekdaysTouched: false,
     monthMode: 'day',
     monthDay: day(today),
     nth: 1,
@@ -61,6 +68,8 @@ export function freshDraft(today: string, listId: number): Draft {
     assigneeId: null,
     rotation: [],
     nextUserId: null,
+    steps: [],
+    newStep: '',
   };
 }
 
@@ -75,6 +84,7 @@ export function draftOf(task: Task, today: string): Draft {
     interval: rule.interval,
     base: rule.base,
     weekdays: rule.weekdays || 1 << weekdayIndex(anchor),
+    weekdaysTouched: rule.freq === 'week',
     monthMode: rule.nth !== null ? 'nth' : 'day',
     monthDay: rule.month_day ?? day(anchor),
     nth: rule.nth ?? 1,
@@ -88,13 +98,27 @@ export function draftOf(task: Task, today: string): Draft {
     assigneeId: task.assign_mode === 'person' ? task.assignee_id : null,
     rotation: task.rotation,
     nextUserId: null,
+    steps: task.steps.map(({ id, title }) => ({ id, title })),
+    newStep: '',
   };
 }
 
 /** A new task that starts as a copy of another: the same rule and people, and a date that is not past. */
 export function copyDraft(task: Task, today: string, listId: number): Draft {
   const draft = draftOf(task, today);
-  return { ...draft, listId, dueOn: draft.dueOn && draft.dueOn < today ? today : draft.dueOn };
+  const steps = draft.steps.map(({ title }) => ({ title }));
+  return { ...draft, listId, steps, dueOn: draft.dueOn && draft.dueOn < today ? today : draft.dueOn };
+}
+
+/** The steps to save: without empty lines, and with the one still in the field. */
+export function stepsOf(draft: Draft): Draft['steps'] {
+  return [...draft.steps, { title: draft.newStep }].map((step) => ({ ...step, title: step.title.trim() })).filter((step) => step.title);
+}
+
+/** The weekdays after a tap on one: at least one stays, and the first tap replaces today's. */
+export function tapWeekday(draft: Draft, day: number): Partial<Draft> {
+  const next = draft.weekdaysTouched ? draft.weekdays ^ (1 << day) : 1 << day;
+  return { weekdays: next || draft.weekdays, weekdaysTouched: true };
 }
 
 export function ruleOf(draft: Draft): Rule {
@@ -164,6 +188,7 @@ function assignment(draft: Draft) {
 /** The body of POST /tasks. */
 export function createBody(draft: Draft) {
   const rule = ruleOf(draft);
+  const steps = stepsOf(draft);
   return {
     list_id: draft.listId,
     title: draft.title.trim(),
@@ -171,6 +196,7 @@ export function createBody(draft: Draft) {
     rule,
     ...(rule.freq === 'once' ? { due_on: draft.dueOn || null } : { anchor_on: draft.anchor }),
     ...assignment(draft),
+    ...(steps.length ? { steps } : {}),
   };
 }
 
@@ -198,5 +224,7 @@ export function updateBody(draft: Draft, task: Task): Record<string, unknown> {
     (draft.assignMode === 'person' && draft.assigneeId !== before) ||
     (draft.assignMode === 'rotation' && (!sameList(draft.rotation, task.rotation) || draft.nextUserId !== null));
   if (changed) Object.assign(body, assignment(draft));
+  const steps = stepsOf(draft);
+  if (steps.length !== task.steps.length || steps.some((step, i) => step.id !== task.steps[i].id || step.title !== task.steps[i].title)) body.steps = steps;
   return body;
 }

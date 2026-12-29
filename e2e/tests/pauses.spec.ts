@@ -86,7 +86,7 @@ test('someone is away: their tasks rest, turns pass them over, also for a tick w
   await createTask(request, group.id, { list_id: list.id, title: 'Zimmer aufräumen', rule: { freq: 'day' }, anchor_on: today, assign_mode: 'person', assignee_id: emma });
 
   await page.goto(`/g/${group.id}/today`);
-  await page.getByRole('group', { name: 'Zeigen' }).getByRole('button', { name: 'Alle', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Zeigen' }).selectOption('Alle');
   await expect(section(page, 'Heute').getByRole('listitem')).toHaveText([/Tisch decken.*Emma ist dran/, /Zimmer aufräumen/]);
 
   // Emma is away today and the two days after

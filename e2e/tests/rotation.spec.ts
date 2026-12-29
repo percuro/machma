@@ -38,7 +38,7 @@ test('taking turns: the order, someone else doing it for themselves, and who lef
   await sam.page.goto(`/g/${group.id}/today`);
   await sam.page.getByRole('button', { name: `Bad putzen für ${myName} erledigt` }).click();
   await toast(sam.page).getByRole('button', { name: 'Ändern' }).click();
-  await sam.page.getByRole('dialog', { name: 'Für wen zählt es?' }).getByRole('button', { name: 'Sam' }).click();
+  await sam.page.getByRole('dialog', { name: 'Für wen zählt es?' }).getByRole('button', { name: 'Sam', exact: true }).click();
   await expect.poll(async () => {
     const response = await request.get(`/api/v1/groups/${group.id}/distribution`);
     return ((await response.json()) as { completions: { done_by: number }[] }).completions.map((c) => c.done_by);

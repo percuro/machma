@@ -113,6 +113,20 @@ class PersonalLinkTests(GroupSetupMixin, unittest.TestCase):
         with self.env.SessionLocal() as db:
             self.assertIsNone(db.get(User, self.placeholder))
 
+    def test_what_was_done_together_moves_along(self):
+        list_id = self.alex.post(f"{self.base}/lists", json={"name": "Flat"}).json()["id"]
+        task = self.alex.post(f"{self.base}/tasks", json={"list_id": list_id, "title": "Windows"}).json()
+        body = {"version": task["version"], "done_by": self.alex_id, "done_with": [self.placeholder]}
+        done = self.alex.post(f"{self.base}/tasks/{task['id']}/done", json=body)
+        self.assertEqual(done.status_code, 200, done.text)
+        link = self.personal_link()
+        self.env.create_user("emmi", display_name="Emmi")
+        emmi = self.env.client("emmi")
+        self.assertEqual(accept(emmi, link["url"]).status_code, 200)
+        emmi_id = emmi.get("/v1/auth/me").json()["id"]
+        [entry] = emmi.get(f"{self.base}/distribution").json()["completions"]
+        self.assertEqual((entry["done_by"], entry["done_with"]), (self.alex_id, [emmi_id]))
+
     def test_member_of_the_household_cannot_use_it(self):
         link = self.personal_link()
         self.assertEqual(code(accept(self.alex, link["url"]), 409), "already_in_group")

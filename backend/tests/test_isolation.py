@@ -37,6 +37,10 @@ ROUTES = {
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/postpone"): (404, {"version": 2, "due_on": "2030-01-01"}),
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/pause"): (404, {"version": 2, "resume_on": "2030-01-01"}),
     ("POST", "/v1/groups/{group_id}/tasks/{task_id}/reopen"): (404, {"version": 2}),
+    ("PUT", "/v1/groups/{group_id}/tasks/{task_id}/take"): (404, None),
+    ("DELETE", "/v1/groups/{group_id}/tasks/{task_id}/take"): (404, None),
+    ("PUT", "/v1/groups/{group_id}/tasks/{task_id}/steps/{step_id}/tick"): (404, None),
+    ("DELETE", "/v1/groups/{group_id}/tasks/{task_id}/steps/{step_id}/tick"): (404, None),
     ("GET", "/v1/groups/{group_id}/tasks/{task_id}/history"): (404, None),
     ("POST", "/v1/groups/{group_id}/completions/{completion_id}/undo"): (404, None),
     ("PATCH", "/v1/groups/{group_id}/absences/{absence_id}"): (404, {"to_on": "2030-01-01"}),
@@ -73,6 +77,7 @@ GROUP_ROUTES = [
     ("POST", "/lists", {"name": "x"}),
     ("PUT", "/lists/order", {"list_ids": []}),
     ("POST", "/tasks", {"list_id": 1, "title": "x"}),
+    ("POST", "/tasks/spread", {"items": [{"task_id": 1, "version": 1, "due_on": "2030-01-01"}]}),
     ("POST", "/absences", {"from_on": "2030-01-01", "to_on": "2030-01-02"}),
 ]
 
@@ -118,10 +123,16 @@ class IsolationTest(unittest.TestCase):
                 "rule": {"freq": "week"},
                 "assign_mode": "rotation",
                 "rotation": [bert_id, carl_id, placeholder_id],
+                "steps": [{"title": "Spiegel"}],
             },
         ).json()
-        done = self.bert.post(f"{self.base}/tasks/{task['id']}/done", json={"version": task["version"]})
+        done = self.bert.post(
+            f"{self.base}/tasks/{task['id']}/done", json={"version": task["version"], "done_with": [placeholder_id]}
+        )
         self.assertEqual(done.status_code, 200, done.text)
+        # One open to anyone, which Bert took
+        free = self.bert.post(f"{self.base}/tasks", json={"list_id": list_id, "title": "Glas wegbringen"}).json()
+        self.assertEqual(self.bert.put(f"{self.base}/tasks/{free['id']}/take").status_code, 200)
         # Carl is away for a week
         away = self.bert.post(
             f"{self.base}/absences", json={"user_id": carl_id, "from_on": "2026-11-24", "to_on": "2026-11-30"}
@@ -132,6 +143,7 @@ class IsolationTest(unittest.TestCase):
             "list_id": list_id,
             "task_id": task["id"],
             "completion_id": done.json()["completion"]["id"],
+            "step_id": task["steps"][0]["id"],
             "absence_id": away.json()["id"],
             "user_id": carl_id,
             "due_on": "2026-11-24",

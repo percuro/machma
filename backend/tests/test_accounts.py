@@ -247,6 +247,15 @@ class DeletionTests(GroupSetupMixin, unittest.TestCase):
         self.assertEqual(login.status_code, 401)
         self.env.create_user("sam")
 
+    def test_what_they_had_taken_on_is_open_again(self):
+        list_id = self.alex.post(f"{self.base}/lists", json={"name": "Flat"}).json()["id"]
+        task = self.alex.post(f"{self.base}/tasks", json={"list_id": list_id, "title": "Windows"}).json()
+        taken = self.sam.put(f"{self.base}/tasks/{task['id']}/take").json()["task"]
+        self.assertEqual(taken["taken_by"], self.sam_id)
+        self.delete_sam()
+        [task] = self.alex.get(f"{self.base}/board").json()["tasks"]
+        self.assertEqual((task["taken_by"], task["assignee_id"]), (None, None))
+
     def test_deleted_member_cannot_be_reactivated(self):
         self.delete_sam()
         response = self.alex.patch(f"{self.base}/members/{self.sam_id}", json={"active": True})

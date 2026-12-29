@@ -7,7 +7,7 @@ import { weekSoFar } from './week-so-far';
 const TODAY = '2026-12-09';
 const ME = 1;
 
-const done = (done_on: string, done_by = ME, kind: Completion['kind'] = 'done') => ({ kind, done_on, done_by }) as Completion;
+const done = (done_on: string, done_by = ME, kind: Completion['kind'] = 'done') => ({ kind, done_on, done_by, done_with: [] as number[] }) as Completion;
 const task = (due_on: string | null, change: Partial<Task> = {}) => ({ due_on, closed: false, status: 'soon', assignee_id: ME, ...change }) as Task;
 const sums = (days: ReturnType<typeof weekSoFar>) => days.map((entry) => `${entry.done}/${entry.all}`);
 

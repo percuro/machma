@@ -151,6 +151,12 @@ class CalendarTest(TaskTestCase):
         self.assertIn("Overdue since 2026-11-10", text)
         self.assertEqual(days(text, "Spülen"), ["20261124"])
 
+    def test_what_i_took_is_mine_on_that_one_day(self):
+        task = self.create(title="Glas", rule={"freq": "week"}, assign_mode="open")
+        self.assertEqual(days(self.feed(), "Glas"), [])
+        self.assertEqual(self.alex.put(f"{self.base}/tasks/{task['id']}/take").status_code, 200)
+        self.assertEqual(days(self.feed(), "Glas"), ["20261124"])
+
     def test_in_turns_only_my_days_and_who_is_away_is_passed_over(self):
         self.create(title="Tisch", rule={"freq": "day"}, assign_mode="rotation", rotation=[self.alex_id, self.sam_id])
         mine = days(self.feed(), "Tisch")

@@ -2,7 +2,7 @@ import { useFormat } from '../hooks/useFormat';
 import { useT } from '../i18n';
 import type { Freq } from '../lib/recurrence';
 import { describeRule } from '../lib/rule-text';
-import { nextDates, ruleOf, type Draft } from '../lib/task-draft';
+import { nextDates, ruleOf, tapWeekday, type Draft } from '../lib/task-draft';
 import type { Task } from '../lib/types';
 import { MinusIcon, PlusIcon } from './Icons';
 
@@ -25,11 +25,6 @@ export function RuleEditor({ draft, task, set }: Props) {
   const said = describeRule(rule, draft.anchor, t);
   const dates = nextDates(draft, task);
   const fixed = draft.base === 'fixed';
-  const toggleDay = (day: number) => {
-    const next = draft.weekdays ^ (1 << day);
-    // At least one day stays
-    if (next) set({ weekdays: next });
-  };
 
   return (
     <>
@@ -62,18 +57,10 @@ export function RuleEditor({ draft, task, set }: Props) {
             </span>
             <span>{r.unit(draft.freq, draft.interval)}</span>
           </div>
-          <div className="chips" role="group" aria-label={f.base}>
-            <button type="button" className="chip" aria-pressed={fixed} onClick={() => set({ base: 'fixed' })}>
-              {f.fixed}
-            </button>
-            <button type="button" className="chip" aria-pressed={!fixed} onClick={() => set({ base: 'floating' })}>
-              {f.floating}
-            </button>
-          </div>
           {fixed && draft.freq === 'week' && (
             <div className="weekdays chips" role="group" aria-label={f.weekdays}>
               {r.weekdaysShort.map((name, day) => (
-                <button key={name} type="button" className="chip toggle" aria-pressed={(draft.weekdays & (1 << day)) !== 0} onClick={() => toggleDay(day)}>
+                <button key={name} type="button" className="chip toggle" aria-pressed={(draft.weekdays & (1 << day)) !== 0} onClick={() => set(tapWeekday(draft, day))}>
                   <abbr title={r.weekdays[day]}>{name}</abbr>
                 </button>
               ))}
@@ -134,10 +121,6 @@ export function RuleEditor({ draft, task, set }: Props) {
               </div>
             </>
           )}
-          <label className="field">
-            <span>{f.startsOn}</span>
-            <input type="date" value={draft.anchor} required onChange={(e) => e.target.value && set({ anchor: e.target.value, anchorTouched: true })} />
-          </label>
           <div className="rule-says" aria-live="polite">
             {said.charAt(0).toLocaleUpperCase() + said.slice(1)}. {fixed ? f.fixedSays : f.floatingSays}
             {dates.length > 0 && (
@@ -150,6 +133,32 @@ export function RuleEditor({ draft, task, set }: Props) {
           </div>
         </>
       )}
+    </>
+  );
+}
+
+/** What a repeating task counts from: its rhythm or the day it was done, and since when. Rarely changed. */
+export function RuleBase({ draft, set }: Omit<Props, 'task'>) {
+  const f = useT().task;
+  const fixed = draft.base === 'fixed';
+  return (
+    <>
+      <div className="field">
+        <span>{f.base}</span>
+        <div className="chips" role="group" aria-label={f.base}>
+          <button type="button" className="chip" aria-pressed={fixed} onClick={() => set({ base: 'fixed' })}>
+            {f.fixed}
+          </button>
+          <button type="button" className="chip" aria-pressed={!fixed} onClick={() => set({ base: 'floating' })}>
+            {f.floating}
+          </button>
+        </div>
+        <span className="hint">{fixed ? f.fixedSays : f.floatingSays}</span>
+      </div>
+      <label className="field">
+        <span>{f.startsOn}</span>
+        <input type="date" value={draft.anchor} required onChange={(e) => e.target.value && set({ anchor: e.target.value, anchorTouched: true })} />
+      </label>
     </>
   );
 }

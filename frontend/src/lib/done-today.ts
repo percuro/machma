@@ -12,6 +12,8 @@ export interface DoneEntry {
   kind: 'done' | 'skipped';
   /** Whom it counts for; null while it waits here, and when skipped */
   doneBy: number | null;
+  /** Who else did it */
+  doneWith: number[];
   /** Who tapped */
   recordedBy: number | null;
   /** The entry of the log, once the server wrote it */
@@ -21,6 +23,10 @@ export interface DoneEntry {
   /** Only the latest entry of a task can be taken back */
   latest: boolean;
 }
+
+/** Whether an entry counts for someone, alone or together with others. */
+export const countsFor = (entry: Pick<Completion, 'done_by' | 'done_with'>, userId: number): boolean =>
+  entry.done_by === userId || entry.done_with.includes(userId);
 
 export function doneToday(
   recent: Completion[],
@@ -48,6 +54,7 @@ export function doneToday(
       title: tasks.find((task) => task.id === action.taskId)?.title ?? '',
       kind: action.kind === 'skip' ? 'skipped' : 'done',
       doneBy: null,
+      doneWith: [],
       recordedBy: me,
       completionId: null,
       queuedId: queued.id,
@@ -57,13 +64,14 @@ export function doneToday(
   for (const entry of recent) {
     if (entry.done_on !== today) continue;
     const latest = first(entry.task_id);
-    const mine = entry.done_by === me || (entry.kind === 'skipped' && entry.recorded_by === me);
+    const mine = countsFor(entry, me) || (entry.kind === 'skipped' && entry.recorded_by === me);
     if (filter === 'mine' && !mine) continue;
     entries.push({
       key: `c${entry.id}`,
       title: entry.task_title,
       kind: entry.kind,
       doneBy: entry.done_by,
+      doneWith: entry.done_with,
       recordedBy: entry.recorded_by,
       completionId: entry.id,
       queuedId: null,

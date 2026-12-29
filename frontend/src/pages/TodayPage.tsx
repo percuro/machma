@@ -4,7 +4,9 @@ import { loadChunk } from '../app/lazy';
 import { CreditSheet } from '../components/CreditSheet';
 import { DayTiles } from '../components/DayTiles';
 import { DoneToday } from '../components/DoneToday';
+import { FreshStart } from '../components/FreshStart';
 import { PlusIcon } from '../components/Icons';
+import { JoinedNote } from '../components/JoinedNote';
 import { queryState } from '../components/queryState';
 import { Loading } from '../components/Status';
 import { Tabs } from '../components/Tabs';
@@ -44,7 +46,7 @@ export function TodayPage() {
   const [suggesting, setSuggesting] = useState(false);
   const [showPaused, setShowPaused] = useState(false);
   const format = useFormat();
-  const [, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const state = queryState([b.query], !!b.board);
 
   const choose = (value: Filter) => {
@@ -69,6 +71,8 @@ export function TodayPage() {
   // How far the day is: what counted as done against what is still due today or overdue
   const ticked = done.filter((entry) => entry.kind === 'done').length;
   const left = sections[0][1].length + sections[1][1].length;
+  // What somebody who just joined could take on
+  const toTake = (b.board?.tasks ?? []).filter((task) => shown(task, 'open', me.id) && (task.status === 'overdue' || task.status === 'today')).length;
 
   return (
     <>
@@ -102,17 +106,23 @@ export function TodayPage() {
             </section>
           ) : (
             <>
+              {params.has('joined') && <JoinedNote open={toTake} onOpen={() => choose('open')} />}
               <QuickAdd b={b} />
-              <Tabs id="today" tabs={VIEWS} labels={{ today: t.today.title, week: t.week.title }} label={t.week.view}>
+              <Tabs
+                id="today"
+                tabs={VIEWS}
+                labels={{ today: t.today.title, week: t.week.title }}
+                label={t.week.view}
+                aside={
+                  <select className="chip-select" aria-label={t.today.show} value={filter} onChange={(e) => choose(e.target.value as Filter)}>
+                    {(['mine', 'all', 'open'] as const).map((value) => (
+                      <option key={value} value={value}>{t.today[value]}</option>
+                    ))}
+                  </select>
+                }
+              >
                 {(view) => (
                   <>
-                    <div className="chips" role="group" aria-label={t.today.show}>
-                      {(['mine', 'all', 'open'] as const).map((value) => (
-                        <button key={value} type="button" className="chip" aria-pressed={filter === value} onClick={() => choose(value)}>
-                          {t.today[value]}
-                        </button>
-                      ))}
-                    </div>
                     {view === 'week' ? (
                       <Suspense fallback={<Loading />}>
                         <WeekView b={b} filter={filter} ticking={ticking} onOpen={taskSheet.open} />
@@ -125,10 +135,8 @@ export function TodayPage() {
                             <Link to={`/g/${gid}/household#away`}>{t.today.awayChange}</Link>
                           </p>
                         )}
-                        {!away && (ticked > 0 || left > 0 || week.some((day) => day.all > 0)) && (
-                          <DayTiles done={ticked} left={left} overdue={sections[0][1].length} week={week} today={b.today} onWeek={() => setParams({ tab: 'week' }, { replace: true })} />
-                        )}
-                        {sections.every(([, items]) => items.length === 0) && !(ticked > 0 && left === 0) && !away && <p className="empty">{empty}</p>}
+                        {left === 0 && !away && <p className="empty">{ticked > 0 ? t.today.allDone : empty}</p>}
+                        <FreshStart overdue={sections[0][1]} all={b.board!.tasks} today={b.today} />
                         {sections.map(([status, items]) =>
                           items.length === 0 ? null : (
                             <section key={status} aria-labelledby={`today-${status}`}>
@@ -144,6 +152,9 @@ export function TodayPage() {
                           ),
                         )}
                         <DoneToday entries={done} ticking={ticking} />
+                        {!away && (ticked > 0 || left > 0 || week.some((day) => day.all > 0)) && (
+                          <DayTiles done={ticked} left={left} overdue={sections[0][1].length} week={week} today={b.today} onWeek={() => setParams({ tab: 'week' }, { replace: true })} />
+                        )}
                         {paused.length > 0 && (
                           <section aria-labelledby="today-paused" className="paused-part">
                             <h2 className="sr-only" id="today-paused">

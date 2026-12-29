@@ -358,12 +358,14 @@ def _group_digests(
             continue
         overdue = [title for title, due_on in mine if due_on < day]
         today = [title for title, due_on in mine if due_on == day]
+        # The number on the icon counts one's own tasks, as the app does when it is open. With several
+        # households it stays with the one looked at last
+        own = None if groups_of.get(user.id, 0) > 1 else len(_due_for(tasks, days[day], user.id, False, {}))
 
-        def build(locale: str, user=user, overdue=overdue, today=today) -> Message:
+        def build(locale: str, user=user, overdue=overdue, today=today, own=own) -> Message:
             title, body = _digest_text(locale, overdue, today)
-            return Message(
-                _titled(title, group, groups_of.get(user.id, 0)), body, f"/g/{group.id}/today", f"digest-{group.id}"
-            )
+            title = _titled(title, group, groups_of.get(user.id, 0))
+            return Message(title, body, f"/g/{group.id}/today", f"digest-{group.id}", own)
 
         items += _messages(subscriptions, user, build)
     return items

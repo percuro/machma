@@ -1,7 +1,8 @@
 /*
  * Web Push in the service worker (loaded by the generated sw.js through importScripts,
  * see vite.config.ts). A message is JSON from the server: title, body, url (a path of
- * this app) and tag (messages with the same tag replace each other).
+ * this app), tag (messages with the same tag replace each other) and badge (the number on
+ * the app's icon, where there is one).
  */
 self.addEventListener('push', (event) => {
   let data = {};
@@ -10,6 +11,7 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : '' };
   }
+  if (Number.isInteger(data.badge)) self.navigator.setAppBadge?.(data.badge).catch(() => undefined);
   event.waitUntil(
     self.registration.showNotification(data.title || self.location.hostname, {
       body: data.body || '',

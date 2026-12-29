@@ -56,6 +56,14 @@ test('the line on Today adds a task for today and for oneself, or as chosen', as
   await expect(page.getByRole('combobox', { name: 'Liste' })).toHaveValue(String(garden.id));
   await expect(page.getByRole('group', { name: 'Wann' }).getByRole('button', { name: 'Heute' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('group', { name: 'Für wen' }).getByRole('button', { name: 'Für mich' })).toHaveAttribute('aria-pressed', 'true');
+
+  // It can come again right away; then it needs a first day
+  await page.getByRole('group', { name: 'Wann' }).getByRole('button', { name: 'Morgen' }).click();
+  await page.getByRole('combobox', { name: 'Wiederholung' }).selectOption('Wöchentlich');
+  await expect(page.getByRole('button', { name: 'Irgendwann' })).toBeDisabled();
+  await line.press('Enter');
+  await expect(section(page, 'Bald').getByRole('button', { name: /^Rasen mähen jeden/ })).toBeVisible();
+  expect((await board(request, group.id)).find((t) => t.title === 'Rasen mähen')).toMatchObject({ due_on: addDays(today, 1), rule: { freq: 'week' } });
 });
 
 test('a tap on a task opens its sheet: the note with its link, another day, skip', async ({ page, request }) => {
@@ -161,9 +169,9 @@ test('done today: what was ticked off stays in sight and can be taken back', asy
   await expect(done.getByRole('listitem')).toHaveCount(3);
 
   // Under "mine" only what counts for oneself
-  await page.getByRole('group', { name: 'Zeigen' }).getByRole('button', { name: 'Meins' }).click();
+  await page.getByRole('combobox', { name: 'Zeigen' }).selectOption('Meins');
   await expect(done.getByRole('listitem')).toHaveCount(2);
-  await page.getByRole('group', { name: 'Zeigen' }).getByRole('button', { name: 'Alle', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Zeigen' }).selectOption('Alle');
 
   await done.getByRole('button', { name: 'Geschirrspüler zurücknehmen' }).click();
   await expect(page.getByRole('status').getByText('Rückgängig gemacht')).toBeVisible();

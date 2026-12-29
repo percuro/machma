@@ -20,6 +20,8 @@ from app.schemas.tasks import (
     PauseWrite,
     PostponeWrite,
     SkipWrite,
+    SpreadRead,
+    SpreadWrite,
     TaskActionRead,
     TaskCreate,
     TaskRead,
@@ -223,6 +225,38 @@ def postpone(
     today: date = Depends(get_group_today),
 ):
     return completion_service.postpone(ctx, task_id, data, today)
+
+
+@router.post("/{group_id}/tasks/spread", response_model=SpreadRead)
+def spread(data: SpreadWrite, ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)):
+    """Several overdue tasks each on a new day, in one go; what someone changed meanwhile stays."""
+    return completion_service.spread(ctx, data, today)
+
+
+@router.put("/{group_id}/tasks/{task_id}/take", response_model=TaskActionRead)
+def take(task_id: int, ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)):
+    """ "I'll do it": takes a task that is open to anyone, for this date only."""
+    return completion_service.take(ctx, task_id, today)
+
+
+@router.delete("/{group_id}/tasks/{task_id}/take", response_model=TaskActionRead)
+def release(task_id: int, ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)):
+    """The task is open to anyone again."""
+    return completion_service.release(ctx, task_id, today)
+
+
+@router.put("/{group_id}/tasks/{task_id}/steps/{step_id}/tick", response_model=TaskActionRead)
+def tick_step(
+    task_id: int, step_id: int, ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)
+):
+    return completion_service.set_step(ctx, task_id, step_id, True, today)
+
+
+@router.delete("/{group_id}/tasks/{task_id}/steps/{step_id}/tick", response_model=TaskActionRead)
+def untick_step(
+    task_id: int, step_id: int, ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)
+):
+    return completion_service.set_step(ctx, task_id, step_id, False, today)
 
 
 @router.post("/{group_id}/tasks/{task_id}/pause", response_model=TaskActionRead)

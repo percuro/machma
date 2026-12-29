@@ -1,7 +1,7 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 Freq = Literal["once", "day", "week", "month", "year"]
 Base = Literal["fixed", "floating"]
@@ -52,6 +52,19 @@ class RuleRead(RuleWrite):
     pass
 
 
+class StepWrite(BaseModel):
+    # An id of the task's own steps keeps that step with its tick; without one it is new
+    id: int | None = None
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+class StepRead(BaseModel):
+    id: int
+    title: str
+    # Until the task is ticked off or skipped: with the next date all steps are open again
+    done: bool
+
+
 class TaskCreate(BaseModel):
     list_id: int
     title: str = Field(min_length=1, max_length=120)
@@ -68,6 +81,8 @@ class TaskCreate(BaseModel):
     # assign_mode rotation: the order, and optionally whose turn it is first
     rotation: list[int] | None = Field(default=None, max_length=50)
     next_user_id: int | None = None
+    # A short checklist, in this order
+    steps: list[StepWrite] = Field(default=[], max_length=20)
 
 
 class TaskUpdate(BaseModel):
@@ -87,6 +102,8 @@ class TaskUpdate(BaseModel):
     assignee_id: int | None = None
     rotation: list[int] | None = Field(default=None, max_length=50)
     next_user_id: int | None = None
+    # The whole checklist as it is to be
+    steps: list[StepWrite] | None = Field(default=None, max_length=20)
 
 
 class RestRead(BaseModel):
@@ -117,14 +134,17 @@ class TaskRead(BaseModel):
     last_done_on: date | None
     closed: bool
     assign_mode: AssignMode
-    # Who it is for now: the person, whose turn it is, or None (anyone)
+    # Who it is for now: the person, whose turn it is, who took it, or None (anyone)
     assignee_id: int | None
+    # A task open to anyone that someone took, for this date only
+    taken_by: int | None
     rotation: list[int]
     rotation_pos: int
     status: Status
     overdue_days: int
     # Further dates of a fixed series that passed since the one that is due (a hint)
     missed: int
+    steps: list[StepRead]
     version: int
 
 
@@ -139,6 +159,8 @@ class DoneWrite(BaseModel):
     done_on: date | None = None
     # Whom it counts for; default the person it is for, or whoever taps
     done_by: int | None = None
+    # Who else did it with them: it counts for each of them
+    done_with: list[int] = Field(default=[], max_length=50)
 
 
 class SkipWrite(BaseModel):
@@ -149,6 +171,18 @@ class SkipWrite(BaseModel):
 class PostponeWrite(BaseModel):
     version: int
     due_on: date
+
+
+class SpreadItem(BaseModel):
+    task_id: int
+    version: int
+    due_on: date
+
+
+class SpreadWrite(BaseModel):
+    """What piled up, each on its new day."""
+
+    items: list[SpreadItem] = Field(min_length=1, max_length=200)
 
 
 class PauseWrite(BaseModel):
@@ -194,7 +228,15 @@ class CompletionRead(BaseModel):
     done_on: date
     done_at: datetime
     done_by: int | None
+    # Who else did it; it counts for them as well
+    done_with: list[int]
     recorded_by: int | None
+
+
+class SpreadRead(BaseModel):
+    tasks: list[TaskRead]
+    # Someone changed these in between (or they are gone): they stayed as they are
+    left: list[int]
 
 
 class TaskActionRead(BaseModel):

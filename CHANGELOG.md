@@ -5,10 +5,20 @@
 - **One invitation for all apps:** an admin of a household who connects vorzimma can let it invite others into this household. Whoever gets an invitation in vorzimma then comes to a single page here: it says which household it is and what vorzimma may do, makes the account and connects, in one go. Before, that was a link of its own, an account and connecting, one after the other. See [docs/api.md](docs/api.md#inviting-somebody-from-there).
 - **An invitation with an account that is there:** opened with the login provider, a link into a household no longer says that this login already belongs to an account; it joins with that account.
 - After logging in with the provider, the page that was asked for opens, not always today's.
+- **Today starts with the tasks:** whose tasks are shown is one small choice beside *Today* and *Week*, and how far the day is stands below the tasks, no longer above them.
+- **I'll do it:** a task open to anyone can be taken on, in its sheet. Everybody sees who does it, it is in that person's reminder and calendar, and it is open to anyone again the next time. Anyone in the household can leave it open again.
+- **Steps in a task:** up to twenty lines such as "mirror, floor, shower", ticked one by one, with *1 of 3 steps* in the list. They are open again when the task comes back. Ticking a step needs a connection.
+- **Done together:** *For someone else* now also takes several people. It is one entry, and it counts for each of them; in turns, the turn passes when the person whose turn it was took part.
+- **Start afresh:** from five overdue tasks on, Today offers to spread them over the next days, at most three a day for each person. It shows the plan first. Nothing counts as done by it, and fixed dates keep their rhythm.
+- **Repeat in the line on Today:** a new task can come daily, weekly or monthly right away.
+- **A shorter form:** a new task asks for what, where, when and who. Note, steps and what the next date counts from are under *More*, with a line on what holds there. For *Weekly*, the first weekday tapped replaces today's instead of joining it.
+- **The number on the app's icon** says how many tasks are due for you, where the device shows one (on an iPhone with notifications allowed). The morning reminder brings it up to date.
+- **An invitation ends on Today,** with how to put the app on the home screen, the morning reminder, and what is open to take on.
 - **The same words in all apps of the household,** and one way to share a link, as a QR code too.
 - A long press on the app's icon opens a new task or today (Android and desktop).
 - **What stays until 2.0** is written down in [docs/api.md](docs/api.md#stability): what a key can read and tick off, how a start page connects, the settings, the data.
-- No migration.
+- For other apps: `/today` and `/days` say with `mine` whether a task is for the person whose key asks, a task has `taken_by` and `steps`, an entry of the log `done_with`; creating, changing and ticking off take `steps` and `done_with`. See [docs/api.md](docs/api.md#tasks).
+- Database migration 0004: three new tables for who took a task on, the steps, and who did something together. Nothing that is there is changed. **Going back to 0.1.0-rc.13** needs the backup made before the update.
 
 ## 0.1.0-rc.13 (2026-12-28)
 

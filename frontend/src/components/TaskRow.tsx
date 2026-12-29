@@ -43,12 +43,13 @@ export function TaskMeta({ task, me, today, members, listName }: MetaProps) {
       {assignee ? (
         <span className="who">
           <Avatar member={assignee} me={mine} />
-          {task.assign_mode === 'rotation' && !mine ? t.tasks.turn(name) : name}
+          {task.assign_mode === 'open' ? (mine ? t.tasks.takingIt : t.tasks.takesIt(name)) : task.assign_mode === 'rotation' && !mine ? t.tasks.turn(name) : name}
         </span>
       ) : (
         <span>{t.tasks.anyone}</span>
       )}
       {listName && <span>{listName}</span>}
+      {task.steps.length > 0 && <span>{t.tasks.steps(task.steps.filter((step) => step.done).length, task.steps.length)}</span>}
       {task.note && <span>{t.tasks.hasNote}</span>}
     </span>
   );

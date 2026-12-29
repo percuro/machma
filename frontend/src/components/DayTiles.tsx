@@ -25,8 +25,8 @@ export function DayTiles({ done, left, overdue, week, today, onWeek }: Props) {
       <section className="tile" aria-labelledby="tile-today">
         <h2 className="tile-head" id="tile-today"><CheckCircleIcon />{t.today.title}</h2>
         <div>
-          {left === 0 ? (
-            <p className="txt">{done > 0 ? t.today.allDone : t.today.nothing}</p>
+          {all === 0 ? (
+            <p className="txt">{t.today.nothing}</p>
           ) : done > 0 ? (
             <p className="fig"><b>{done}</b> <small>{t.today.ofDone(all)}</small></p>
           ) : (

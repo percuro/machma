@@ -37,6 +37,26 @@ export function writeTodayFilter(value: 'mine' | 'all' | 'open'): void {
   }
 }
 
+const NOT_NOW_KEY = 'app:fresh-start-later';
+
+/** "Not now" to starting afresh, per household: it holds until little is overdue again. */
+export function readNotNow(groupId: number): boolean {
+  try {
+    return localStorage.getItem(`${NOT_NOW_KEY}:${groupId}`) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function writeNotNow(groupId: number, notNow: boolean): void {
+  try {
+    if (notNow) localStorage.setItem(`${NOT_NOW_KEY}:${groupId}`, '1');
+    else localStorage.removeItem(`${NOT_NOW_KEY}:${groupId}`);
+  } catch {
+    // it is offered again next time
+  }
+}
+
 const QUICK_LIST_KEY = 'app:quick-list';
 
 /** The list the quick entry on "Today" last added to, per household. */

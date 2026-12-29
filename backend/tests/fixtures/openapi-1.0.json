@@ -107,6 +107,13 @@
             "title": "Done On",
             "type": "string"
           },
+          "done_with": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Done With",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -179,6 +186,7 @@
           "done_on",
           "done_at",
           "done_by",
+          "done_with",
           "recorded_by"
         ],
         "title": "CompletionRead",
@@ -371,6 +379,15 @@
             ],
             "title": "Done On"
           },
+          "done_with": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "title": "Done With",
+            "type": "array"
+          },
           "occurrence": {
             "anyOf": [
               {
@@ -418,6 +435,10 @@
             "title": "List",
             "type": "string"
           },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
           "overdue_days": {
             "title": "Overdue Days",
             "type": "integer"
@@ -445,6 +466,7 @@
           "due_on",
           "overdue_days",
           "turn_name",
+          "mine",
           "day",
           "expected"
         ],
@@ -770,6 +792,55 @@
         "title": "SkipWrite",
         "type": "object"
       },
+      "StepRead": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "done"
+        ],
+        "title": "StepRead",
+        "type": "object"
+      },
+      "StepWrite": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "StepWrite",
+        "type": "object"
+      },
       "TaskActionRead": {
         "description": "The task after an action, and the entry in the log it wrote (for undo).",
         "properties": {
@@ -890,6 +961,15 @@
               "interval": 1,
               "weekdays": 0
             }
+          },
+          "steps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StepWrite"
+            },
+            "maxItems": 20,
+            "title": "Steps",
+            "type": "array"
           },
           "title": {
             "maxLength": 120,
@@ -1048,6 +1128,13 @@
             "title": "Status",
             "type": "string"
           },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepRead"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
           "stored_due_on": {
             "anyOf": [
               {
@@ -1071,6 +1158,17 @@
               }
             ],
             "title": "Stored Series Due"
+          },
+          "taken_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken By"
           },
           "title": {
             "title": "Title",
@@ -1098,11 +1196,13 @@
           "closed",
           "assign_mode",
           "assignee_id",
+          "taken_by",
           "rotation",
           "rotation_pos",
           "status",
           "overdue_days",
           "missed",
+          "steps",
           "version"
         ],
         "title": "TaskRead",
@@ -1225,6 +1325,21 @@
                 "type": "null"
               }
             ]
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StepWrite"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
           },
           "title": {
             "anyOf": [
@@ -1363,6 +1478,10 @@
             "title": "List",
             "type": "string"
           },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
           "overdue_days": {
             "title": "Overdue Days",
             "type": "integer"
@@ -1389,7 +1508,8 @@
           "list",
           "due_on",
           "overdue_days",
-          "turn_name"
+          "turn_name",
+          "mine"
         ],
         "title": "TodayTask",
         "type": "object"

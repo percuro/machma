@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.models.absence import Absence
 from app.models.audit import AuditEntry
 from app.models.group import Invite, Membership
-from app.models.task import Completion, Task, TaskRotation
+from app.models.task import Completion, CompletionPartner, Task, TaskRotation, TaskTake
 from app.models.user import User
 
 # Matches no password hash, so nobody can log in with it
@@ -55,6 +55,8 @@ def reassign(db: Session, group_id: int, old_user_id: int, new_user_id: int) -> 
         (Absence, Absence.created_by, Absence.group_id == group_id),
         (Completion, Completion.done_by, Completion.group_id == group_id),
         (Completion, Completion.recorded_by, Completion.group_id == group_id),
+        (CompletionPartner, CompletionPartner.user_id, CompletionPartner.group_id == group_id),
+        (TaskTake, TaskTake.user_id, TaskTake.group_id == group_id),
     ):
         db.execute(update(model).where(scope, column == old_user_id).values({column: new_user_id}))
     db.execute(

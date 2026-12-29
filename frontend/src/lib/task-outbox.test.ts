@@ -22,7 +22,7 @@ const done = (change: Partial<TickAction> = {}): TickAction => ({
 });
 const entry = (change: Partial<Completion> = {}): Completion => ({
   id: 99, task_id: 10, list_id: 1, task_title: 'Bad putzen', kind: 'done', occurrence: TODAY,
-  done_on: TODAY, done_at: `${TODAY}T07:00:00`, done_by: 2, recorded_by: 2, ...change,
+  done_on: TODAY, done_at: `${TODAY}T07:00:00`, done_by: 2, recorded_by: 2, done_with: [], ...change,
 });
 
 function answer(status: number, body: unknown): Response {
@@ -77,7 +77,7 @@ describe('sending', () => {
     const [url, init] = vi.mocked(fetch).mock.calls[0];
     expect(String(url)).toBe('/api/v1/groups/7/tasks/10/done');
     expect(new Headers(init?.headers).get('Idempotency-Key')).toBe(queued.id);
-    expect(JSON.parse(String(init?.body))).toEqual({ version: 4, occurrence: TODAY, done_on: TODAY, done_by: 3 });
+    expect(JSON.parse(String(init?.body))).toEqual({ version: 4, occurrence: TODAY, done_on: TODAY, done_by: 3, done_with: [] });
     expect(takeBack(queued.id)).toEqual({ completionId: 99 });
   });
 

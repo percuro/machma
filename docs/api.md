@@ -36,8 +36,8 @@ The household's number is in the address of the app (`/g/1/…`).
 {
   "date": "2026-12-01",
   "due": [
-    { "id": 14, "title": "Fenster putzen", "list": "Wohnung", "due_on": "2026-11-28", "overdue_days": 3, "turn_name": "Emma" },
-    { "id": 3, "title": "Müll rausbringen", "list": "Wohnung", "due_on": "2026-12-01", "overdue_days": 0, "turn_name": null }
+    { "id": 14, "title": "Fenster putzen", "list": "Wohnung", "due_on": "2026-11-28", "overdue_days": 3, "turn_name": "Emma", "mine": false },
+    { "id": 3, "title": "Müll rausbringen", "list": "Wohnung", "due_on": "2026-12-01", "overdue_days": 0, "turn_name": null, "mine": false }
   ],
   "more": 0,
   "done": 2,
@@ -46,7 +46,7 @@ The household's number is in the address of the app (`/g/1/…`).
 }
 ```
 
-`turn_name` is whom the task is for now: the person it is assigned to, or whose turn it is when the household takes turns; `null` when anyone can do it. `done` counts the tasks ticked off on that day.
+`turn_name` is whom the task is for now: the person it is assigned to, or whose turn it is when the household takes turns; `null` when anyone can do it. `mine` (from 1.0.0-rc.1) says whether that is the person whose key asks. `done` counts the tasks ticked off on that day.
 
 From 0.1.0-rc.8: `id` is the number of the task, for a link to its page in the app (`/g/<household>/tasks/<id>`). `week` is the week of the asked day, Monday to Sunday: `done` is what was ticked off in it so far, `total` is that and what is still due by its Sunday, overdue tasks included. A task that repeats counts once, with its next date; what is paused or rests because of an absence beyond the week is left out, and so is what was skipped.
 
@@ -80,8 +80,8 @@ From 0.1.0-rc.9, `GET …/days?from=2026-12-07&to=2026-12-13` answers for a week
 {
   "today": "2026-12-09", "start": "2026-12-07", "end": "2026-12-13",
   "due": [
-    { "day": "2026-12-09", "id": 14, "title": "Fenster putzen", "list": "Wohnung", "due_on": "2026-12-08", "overdue_days": 1, "turn_name": "Emma", "expected": false },
-    { "day": "2026-12-12", "id": 5, "title": "Bad putzen", "list": "Wohnung", "due_on": "2026-12-12", "overdue_days": 0, "turn_name": "Ben", "expected": true }
+    { "day": "2026-12-09", "id": 14, "title": "Fenster putzen", "list": "Wohnung", "due_on": "2026-12-08", "overdue_days": 1, "turn_name": "Emma", "mine": false, "expected": false },
+    { "day": "2026-12-12", "id": 5, "title": "Bad putzen", "list": "Wohnung", "due_on": "2026-12-12", "overdue_days": 0, "turn_name": "Ben", "mine": false, "expected": true }
   ],
   "done": [{ "day": "2026-12-07", "id": 3, "title": "Müll rausbringen", "name": "Anna" }]
 }
@@ -91,6 +91,14 @@ From 0.1.0-rc.9, `GET …/days?from=2026-12-07&to=2026-12-13` answers for a week
 - `done`: what was ticked off on each day, with whom it counts for. `id` is `null` when the task was deleted since. Skipped tasks are not in it.
 
 A key with **read** created before this release can read it as well.
+
+## Tasks
+
+With **tasks**, which only a connected start page gets. The fields are in the API description of your instance; what the app keeps together with them:
+
+- `assignee_id` is whom the task is for now, `null` when anyone can do it. From 1.0.0-rc.1, `taken_by` names the person who took on a task open to anyone, for this date only; `assignee_id` then names them too. Taking on is done in the app.
+- `steps` (from 1.0.0-rc.1) are lines within a task: `{"id", "title", "done"}`. `POST …/tasks` takes `steps: [{"title"}]`, at most 20. `PATCH …/tasks/{task}` takes the whole new list; a step sent with its `id` keeps its tick, a missing one goes, and without the field nothing changes. They are ticked in the app and are open again when the task comes back.
+- `POST …/tasks/{task}/done` takes `done_with` (from 1.0.0-rc.1), further people it counts for besides `done_by`. It stays one entry; `done_with` is in it.
 
 ## The tasks as a calendar
 

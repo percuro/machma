@@ -21,6 +21,7 @@ import { OfflineBanner } from './OfflineBanner';
 import { OutboxSync } from './OutboxSync';
 import { clearCache } from '../lib/offline-cache';
 import { clearTicks } from '../lib/task-outbox';
+import { showBadge } from '../lib/badge';
 import { unsubscribeLocally } from '../lib/push';
 import { ChartIcon, CheckCircleIcon, ChevronLeftIcon, ListIcon, UserIcon, UsersIcon } from './Icons';
 import { CONNECT_PATH, connectRequest } from '../lib/connect';
@@ -52,6 +53,7 @@ export function AppLayout() {
       clearTicks();
       // The server ended this device's subscription with the login
       void unsubscribeLocally();
+      showBadge(0);
       queryClient.removeQueries({ queryKey: ['group'] });
       queryClient.removeQueries({ queryKey: ['notifications'] });
     };

@@ -16,6 +16,7 @@ from app.models.idempotency import IdempotencyKey
 from app.models.invitation import Invitation
 from app.models.oidc_state import OidcLoginState
 from app.models.push import PushSubscription, SentNotification
+from app.models.task import TaskTake
 from app.models.user import AUTH_OIDC, NO_PASSWORD, ROLE_USER, OidcIdentity, User
 from app.repositories.auth_repository import AuthRepository
 from app.schemas.auth import DeletionPreview, SessionRead
@@ -207,6 +208,8 @@ class AccountService:
         self.db.execute(delete(IdempotencyKey).where(IdempotencyKey.user_id == user.id))
         self.db.execute(delete(ApiToken).where(ApiToken.user_id == user.id))
         self.db.execute(delete(PushSubscription).where(PushSubscription.user_id == user.id))
+        # What they had taken is open to anyone again
+        self.db.execute(delete(TaskTake).where(TaskTake.user_id == user.id))
         self.db.execute(delete(SentNotification).where(SentNotification.user_id == user.id))
         self.repository.delete_sessions(user.id, commit=False)
         # The provider's subject could otherwise still log in to the empty account

@@ -18,6 +18,7 @@ const entry = (change: Partial<Completion>): Completion => ({
   done_at: `${TODAY}T08:00:00`,
   done_by: ME,
   recorded_by: ME,
+  done_with: [],
   ...change,
 });
 

@@ -17,13 +17,22 @@ from dataclasses import replace
 from datetime import date, timedelta
 
 from fastapi import status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, or_, select, union
 
 from app.errors import AppError
 from app.models.group import Membership
-from app.models.task import ASSIGN_ROTATION, KIND_DONE, KIND_SKIPPED, Completion, Task
+from app.models.task import (
+    ASSIGN_OPEN,
+    ASSIGN_ROTATION,
+    KIND_DONE,
+    KIND_SKIPPED,
+    Completion,
+    CompletionPartner,
+    Task,
+    TaskTake,
+)
 from app.models.user import User
-from app.schemas.tasks import DoneWrite, PauseWrite, PostponeWrite, SkipWrite
+from app.schemas.tasks import DoneWrite, PauseWrite, PostponeWrite, SkipWrite, SpreadWrite
 from app.services import audit_service, idempotency, recurrence, task_service
 from app.services.access import GroupContext
 from app.services.auth_service import utcnow
@@ -156,11 +165,13 @@ def done(ctx: GroupContext, task_id: int, data: DoneWrite, today: date, key: str
     here = task_service.presence(ctx, today)
     active = here.active
     done_by = data.done_by or assignee_now(task, here) or ctx.user.id
-    if done_by not in active:
+    # Done together: it counts for each of them, and is one entry
+    done_with = [user_id for user_id in dict.fromkeys(data.done_with) if user_id != done_by]
+    if not {done_by, *done_with} <= active:
         raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_a_member", "Person is not a member of the group")
     turn = turn_now(task, here)
     # The turn passes on only when the person whose turn it was gets the credit
-    rotate = turn is not None and done_by == turn.user_id
+    rotate = turn is not None and turn.user_id in (done_by, *done_with)
     rule = rule_of(task)
     state = here.absences.counted(waits_of(task, active), rule, task.anchor_on, state_of(task), on)
     if rotate:
@@ -168,6 +179,7 @@ def done(ctx: GroupContext, task_id: int, data: DoneWrite, today: date, key: str
         state = replace(state, rotation_pos=turn.index)
     after = recurrence.advance(state, rule, task.anchor_on, Action("done", on, rotate))
     completion = _log(ctx, task, KIND_DONE, on, done_by, here)
+    completion.partners = [CompletionPartner(group_id=ctx.group.id, user_id=user_id) for user_id in done_with]
     _apply(task, after, active)
     return _commit(ctx, key, task, completion, today)
 
@@ -194,14 +206,89 @@ def postpone(ctx: GroupContext, task_id: int, data: PostponeWrite, today: date) 
     """Show the task on another day; a fixed series keeps its dates."""
     task = get_task(ctx, task_id)
     _check_version(ctx, task, data.version)
-    if data.due_on < today:
-        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "postpone_in_past", "Pick today or a later day")
-    if task.freq == "once":
-        task.series_due = data.due_on
-    task.due_on = data.due_on
-    task.version += 1
+    _move(task, data.due_on, today)
     ctx.db.commit()
     return _result(ctx, task.id, today, None)
+
+
+def _move(task: Task, due_on: date, today: date) -> None:
+    if due_on < today:
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "postpone_in_past", "Pick today or a later day")
+    if task.freq == "once":
+        task.series_due = due_on
+    task.due_on = due_on
+    task.version += 1
+
+
+def spread(ctx: GroupContext, data: SpreadWrite, today: date) -> dict:
+    """Start afresh: what piled up goes to the days the app proposed and the person agreed to, all at
+    once. Nothing counts as done or skipped. A task someone changed in between stays as it is."""
+    wanted = {item.task_id: item for item in data.items}
+    moved, left = [], []
+    for task_id, item in wanted.items():
+        task = ctx.db.scalar(select(Task).where(Task.group_id == ctx.group.id, Task.id == task_id))
+        if task is None or task.version != item.version or task.closed_at is not None or task.due_on is None:
+            left.append(task_id)
+            continue
+        _move(task, item.due_on, today)
+        moved.append(task_id)
+    ctx.db.commit()
+    here = task_service.presence(ctx, today)
+    return {"tasks": [task_read(get_task(ctx, task_id), here) for task_id in moved], "left": left}
+
+
+# --- For this date only: who takes it, and its steps --------------------------------------------
+
+
+def _open_task(ctx: GroupContext, task_id: int) -> Task:
+    task = get_task(ctx, task_id)
+    if task.closed_at is not None:
+        raise AppError(status.HTTP_409_CONFLICT, "task_closed", "This task is done already")
+    return task
+
+
+def take(ctx: GroupContext, task_id: int, today: date) -> dict:
+    """ "I'll do it": a task open to anyone is this person's until it is done or skipped. The version
+    stays, since nothing about the task itself changed: a tick made elsewhere still counts."""
+    task = _open_task(ctx, task_id)
+    if task.assign_mode != ASSIGN_OPEN:
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "take_open_only", "Only a task open to anyone can be taken"
+        )
+    active = ctx.member_ids(active_only=True)
+    mark = task.mark
+    # First the write, so that of two people tapping at once the second sees the first
+    ctx.db.execute(
+        delete(TaskTake).where(
+            TaskTake.task_id == task.id,
+            or_(TaskTake.mark != mark, TaskTake.user_id.not_in(active), TaskTake.user_id == ctx.user.id),
+        )
+    )
+    if ctx.db.scalar(select(TaskTake.id).where(TaskTake.task_id == task.id)) is not None:
+        ctx.db.rollback()
+        raise AppError(status.HTTP_409_CONFLICT, "taken_already", "Someone else took this task")
+    ctx.db.add(TaskTake(group_id=ctx.group.id, task_id=task.id, user_id=ctx.user.id, mark=mark))
+    ctx.db.commit()
+    return _result(ctx, task_id, today, None)
+
+
+def release(ctx: GroupContext, task_id: int, today: date) -> dict:
+    """Open to anyone again."""
+    task = get_task(ctx, task_id)
+    ctx.db.execute(delete(TaskTake).where(TaskTake.task_id == task.id))
+    ctx.db.commit()
+    return _result(ctx, task_id, today, None)
+
+
+def set_step(ctx: GroupContext, task_id: int, step_id: int, ticked: bool, today: date) -> dict:
+    """Tick a step off, or open it again. The task itself is ticked off by hand, not by its last step."""
+    task = _open_task(ctx, task_id)
+    step = next((step for step in task.steps if step.id == step_id), None)
+    if step is None:
+        raise AppError(status.HTTP_404_NOT_FOUND, "step_not_found", "This step does not exist (any more)")
+    step.done_mark = task.mark if ticked else None
+    ctx.db.commit()
+    return _result(ctx, task_id, today, None)
 
 
 def pause(ctx: GroupContext, task_id: int, data: PauseWrite, today: date) -> dict:
@@ -338,13 +425,14 @@ def distribution(ctx: GroupContext, today: date, days: int, list_id: int | None,
     scope = [Completion.group_id == ctx.group.id, Completion.done_on >= start, Completion.done_on <= today]
     if list_id is not None:
         scope.append(Completion.list_id == list_id)
-    counts = dict(
-        ctx.db.execute(
-            select(Completion.done_by, func.count())
-            .where(*scope, Completion.kind == KIND_DONE)
-            .group_by(Completion.done_by)
-        ).all()
-    )
+    # What was done together counts for each of them. UNION takes a person once per entry
+    credited = union(
+        select(Completion.id, Completion.done_by.label("user_id")).where(*scope, Completion.kind == KIND_DONE),
+        select(Completion.id, CompletionPartner.user_id)
+        .join(CompletionPartner, CompletionPartner.completion_id == Completion.id)
+        .where(*scope, Completion.kind == KIND_DONE),
+    ).subquery()
+    counts = dict(ctx.db.execute(select(credited.c.user_id, func.count()).group_by(credited.c.user_id)).all())
     members = ctx.db.execute(
         select(Membership.user_id, Membership.active)
         .where(Membership.group_id == ctx.group.id)
@@ -356,7 +444,8 @@ def distribution(ctx: GroupContext, today: date, days: int, list_id: int | None,
         if active or counts.get(user_id)
     ]
     if user_id is not None:
-        scope.append(Completion.done_by == user_id)
+        together = select(CompletionPartner.completion_id).where(CompletionPartner.user_id == user_id)
+        scope.append(or_(Completion.done_by == user_id, Completion.id.in_(together)))
     rows = ctx.db.scalars(
         select(Completion).where(*scope).order_by(Completion.done_at.desc(), Completion.id.desc()).limit(HISTORY)
     )

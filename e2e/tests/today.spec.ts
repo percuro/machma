@@ -17,7 +17,7 @@ async function log(request: APIRequestContext, groupId: number) {
 }
 
 const toast = (page: Page) => page.getByRole('status').filter({ has: page.getByRole('button') });
-const more = (page: Page) => page.getByRole('region', { name: 'Mehr' });
+const more = (page: Page) => page.getByRole('region', { name: 'Weitere Aktionen' });
 
 test('skip: the next date comes, nothing counts as done, and undo brings it back', async ({ page, request }) => {
   const { group } = await createHousehold(request);

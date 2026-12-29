@@ -1,4 +1,5 @@
 import { addDays, weekStart } from './dates';
+import { countsFor } from './done-today';
 import type { QueuedTick } from './task-outbox';
 import { shown, type Filter } from './tasks';
 import type { Completion, Task } from './types';
@@ -27,7 +28,7 @@ export function weekSoFar(recent: Completion[], pending: QueuedTick[], tasks: Ta
   };
   // "Open to anyone" asks what is still to do; what is done has someone's name on it
   if (filter !== 'open') {
-    for (const entry of recent) if (entry.kind === 'done' && (filter === 'all' || entry.done_by === me)) count(entry.done_on);
+    for (const entry of recent) if (entry.kind === 'done' && (filter === 'all' || countsFor(entry, me))) count(entry.done_on);
     for (const { action } of pending) if (action.kind === 'done') count(action.on);
   }
   for (const task of tasks) {

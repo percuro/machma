@@ -452,7 +452,7 @@ class OidcService:
             self._sign_in(known, request, response)
         logger.info("Link used through the OIDC provider (%s)", accepted.kind)
         if accepted.group_id is not None:
-            return f"/g/{accepted.group_id}"
+            return f"/g/{accepted.group_id}/today?joined=1"
         return "/"
 
     def _joins_with_account(self, model: type[Invite] | type[Invitation], row_id: int) -> bool:

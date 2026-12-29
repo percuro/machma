@@ -54,7 +54,7 @@ test('the week: each day with what is due, and the later dates of what repeats',
   await expect(day(page, /^Heute · /).getByRole('listitem')).toHaveCount(2);
 
   // "Mine" narrows every day; a reload stays in the week
-  await page.getByRole('group', { name: 'Zeigen' }).getByRole('button', { name: 'Meins' }).click();
+  await page.getByRole('combobox', { name: 'Zeigen' }).selectOption('Meins');
   await expect(day(page, /^Heute · /).getByText('Nichts fällig.')).toBeVisible();
   await expect(third.getByRole('listitem')).toHaveText([/Tisch decken.*ich/]);
   await page.reload();

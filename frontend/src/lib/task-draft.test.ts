@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { task } from '../test/tasks';
 import { DEFAULT_RULE } from './recurrence';
-import { copyDraft, createBody, draftOf, freshDraft, missing, nextDates, nextInTurn, restarts, ruleOf, updateBody } from './task-draft';
+import { copyDraft, createBody, draftOf, freshDraft, missing, nextDates, nextInTurn, restarts, ruleOf, tapWeekday, updateBody, type Draft } from './task-draft';
 
 const TODAY = '2026-12-01';
 
@@ -29,6 +29,22 @@ describe('a new task', () => {
     expect(ruleOf(yearly)).toMatchObject({ month_day: 29, month: 2 });
   });
 
+  it('the first weekday tapped takes the place of today, the next ones come along', () => {
+    let draft: Draft = { ...freshDraft(TODAY, 3), freq: 'week' };
+    draft = { ...draft, ...tapWeekday(draft, 4) };
+    expect(draft.weekdays).toBe(0b10000);
+    draft = { ...draft, ...tapWeekday(draft, 1) };
+    expect(draft.weekdays).toBe(0b10010);
+    draft = { ...draft, ...tapWeekday(draft, 1) };
+    draft = { ...draft, ...tapWeekday(draft, 4) };
+    expect(draft.weekdays).toBe(0b10000);
+  });
+
+  it('takes its steps along, also the one still in the field', () => {
+    const draft = { ...freshDraft(TODAY, 3), title: 'Bad', steps: [{ title: ' Spiegel ' }, { title: ' ' }], newStep: 'Boden' };
+    expect(createBody(draft)).toMatchObject({ steps: [{ title: 'Spiegel' }, { title: 'Boden' }] });
+  });
+
   it('says what is missing', () => {
     expect(missing({ ...freshDraft(TODAY, 3), assignMode: 'person' })).toBe('assignee_required');
     expect(missing({ ...freshDraft(TODAY, 3), assignMode: 'rotation' })).toBe('rotation_empty');
@@ -43,6 +59,16 @@ describe('changing a task', () => {
     expect(restarts(draft, weekly)).toBe(false);
     expect(updateBody(draft, weekly)).toEqual({ version: 4, title: 'Bad und WC putzen' });
     expect(nextDates(draft, weekly)).toEqual(['2026-12-01', '2026-12-08', '2026-12-15']);
+  });
+
+  it('sends the steps only when they changed, and says which ones stay', () => {
+    const steps = [{ id: 7, title: 'Spiegel', done: true }, { id: 8, title: 'Boden', done: false }];
+    const bath = task({ ...weekly, steps });
+    expect(updateBody(draftOf(bath, TODAY), bath)).toEqual({ version: 4 });
+    const swapped = { ...draftOf(bath, TODAY), steps: [{ id: 8, title: 'Boden' }, { title: 'Dusche' }] };
+    expect(updateBody(swapped, bath)).toEqual({ version: 4, steps: [{ id: 8, title: 'Boden' }, { title: 'Dusche' }] });
+    expect(updateBody({ ...draftOf(bath, TODAY), steps: [] }, bath)).toEqual({ version: 4, steps: [] });
+    expect(copyDraft(bath, TODAY, 1).steps).toEqual([{ title: 'Spiegel' }, { title: 'Boden' }]);
   });
 
   it('a new rule starts again from today, not from the day the task was made', () => {

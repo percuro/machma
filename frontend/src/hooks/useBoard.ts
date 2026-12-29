@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../lib/api';
+import { dueFor, showBadge } from '../lib/badge';
 import { todayIn } from '../lib/dates';
 import { onDay, presenceOf, upgradeBoard } from '../lib/tasks';
 import {
@@ -122,8 +123,14 @@ export function useBoard() {
     return { ...ticked, today, tasks: ticked.tasks.map((task) => onDay(task, here)) };
   }, [server, queue, here, me.id, today]);
 
+  // The number on the icon follows what is shown, also offline
+  const due = board && dueFor(board.tasks, me.id);
+  useEffect(() => {
+    if (due !== undefined) showBadge(due);
+  }, [due]);
+
   const tick = useCallback(
-    (task: Task, kind: TickAction['kind'], doneBy: number | null = null, on?: string): QueuedTick => {
+    (task: Task, kind: TickAction['kind'], doneBy: number | null = null, on?: string, doneWith: number[] = []): QueuedTick => {
       const queued = queueTick(me.id, gid, {
         kind,
         taskId: task.id,
@@ -131,6 +138,7 @@ export function useBoard() {
         occurrence: task.due_on,
         on: on ?? today,
         doneBy,
+        doneWith,
       });
       void sync();
       return queued;

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../lib/api';
 import { newKey } from '../lib/ids';
+import { DEFAULT_RULE, type Freq } from '../lib/recurrence';
 import type { TaskList, TaskResult } from '../lib/types';
 import { boardKey } from './useBoard';
 import { useGroupId } from './useGroupData';
@@ -12,6 +13,8 @@ export interface QuickTask {
   key: string;
   /** The day it is due; none: some day */
   dueOn?: string | null;
+  /** How often it comes, from that day on; needs one */
+  repeat?: Freq;
   /** Whose it is; none: anyone's */
   assigneeId?: number | null;
 }
@@ -44,13 +47,13 @@ export function useListActions() {
   // A one-off task: for some day and anyone, unless a day or a person is given. The key makes
   // a second Enter after a lost answer harmless
   const quickAdd = useMutation({
-    mutationFn: ({ listId, title, key, dueOn, assigneeId }: QuickTask) =>
+    mutationFn: ({ listId, title, key, dueOn, repeat = 'once', assigneeId }: QuickTask) =>
       apiFetch<TaskResult['task']>(`${base}/tasks`, {
         method: 'POST',
         body: json({
           list_id: listId,
           title,
-          ...(dueOn ? { due_on: dueOn } : {}),
+          ...(!dueOn ? {} : repeat === 'once' ? { due_on: dueOn } : { rule: { ...DEFAULT_RULE, freq: repeat }, anchor_on: dueOn }),
           ...(assigneeId ? { assign_mode: 'person', assignee_id: assigneeId } : {}),
         }),
         headers: { 'Idempotency-Key': key },

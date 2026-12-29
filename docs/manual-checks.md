@@ -17,6 +17,7 @@ Two people are needed for some steps, or one person with a second device and a s
 3. **Done today:** tick two tasks. Both stand at the end of Today; the arrow takes one back, and it is due again where it was.
 4. **The week:** on Today, choose *Week*. Seven days follow, each with its date; a task in turns names the right person on each of its days. Turn flight mode on and open the app again: the week is still there.
 5. **Search:** on Lists, type a part of a title without its umlaut ("mull" for "Müll"). The task is found, with its list.
+6. **The number on the icon** (installed app, notifications allowed): it is how many tasks are due for you, overdue included. Tick one off: one less. Log out: it is gone.
 
 ## Notifications
 

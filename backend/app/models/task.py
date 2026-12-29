@@ -93,6 +93,19 @@ class Task(Base):
     rotation: Mapped[list["TaskRotation"]] = relationship(
         order_by="TaskRotation.position", cascade="all, delete-orphan", passive_deletes=True
     )
+    # "I'll do it" on a task open to anyone, and its steps; both count for one date (``mark``)
+    take: Mapped["TaskTake | None"] = relationship(cascade="all, delete-orphan", passive_deletes=True, lazy="selectin")
+    steps: Mapped[list["TaskStep"]] = relationship(
+        order_by="TaskStep.position", cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
+    )
+
+    @property
+    def mark(self) -> str:
+        """Names the date the task stands at. It changes when the task is done or skipped and comes
+        back with an undo, and it stays when the task is only postponed: what is noted with it
+        (who took the task, which steps are done) ends by itself and nothing has to be reset."""
+        series = self.series_due if self.freq != "once" else None
+        return f"{series or ''}/{self.last_done_on or ''}"
 
 
 class TaskRotation(Base):
@@ -106,6 +119,46 @@ class TaskRotation(Base):
     task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+
+
+class TaskTake(Base):
+    """Someone took a task that is open to anyone, for the date in ``mark`` only."""
+
+    __tablename__ = "task_takes"
+    __table_args__ = (UniqueConstraint("task_id", name="uq_task_take"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    mark: Mapped[str] = mapped_column(String(24), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+
+class TaskStep(Base):
+    """One line of the short checklist of a task; done as long as the task stands at ``done_mark``."""
+
+    __tablename__ = "task_steps"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    done_mark: Mapped[str | None] = mapped_column(String(24), nullable=True)
+
+
+class CompletionPartner(Base):
+    """Who else did it: the task counts for them as it does for ``Completion.done_by``."""
+
+    __tablename__ = "completion_partners"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    completion_id: Mapped[int] = mapped_column(
+        ForeignKey("completions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
 
 
 class Completion(Base):
@@ -138,3 +191,7 @@ class Completion(Base):
     prev_rotation_pos: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     prev_closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     version_after: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    partners: Mapped[list[CompletionPartner]] = relationship(
+        order_by=CompletionPartner.id, cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
+    )

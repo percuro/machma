@@ -36,6 +36,11 @@ class TodayTest(TaskTestCase):
             ],
         )
         self.assertEqual((day["more"], day["done"]), (0, 0))
+        # Whose key asks: Sam's turn, and nobody's is not anybody's
+        self.assertEqual([t["mine"] for t in day["due"]], [False, False, False])
+        self.assertEqual([t["mine"] for t in self.sam.get(f"{self.base}/today").json()["due"]], [False, True, False])
+        week = self.sam.get(f"{self.base}/days").json()["due"]
+        self.assertEqual({t["title"]: t["mine"] for t in week if not t["expected"]}["Bad"], True)
 
     def test_tomorrow_is_only_what_falls_due_then(self):
         self.create(title="Fenster", due_on="2026-11-20")

@@ -12,6 +12,7 @@ import { DueLeaf } from './DueLeaf';
 import { Note } from './Note';
 import { PauseControls } from './PauseControls';
 import { Sheet } from './Sheet';
+import { TaskSteps } from './TaskSteps';
 import { TaskMeta } from './TaskRow';
 
 type BoardState = ReturnType<typeof useBoard>;
@@ -44,6 +45,7 @@ export function TaskSheet({ task, b, ticking, onClose }: { task: Task; b: BoardS
         <TaskMeta task={{ ...task, note: null }} me={me.id} today={today} members={b.members} />
       </div>
       {task.note && <Note text={task.note} />}
+      {!closed && task.steps.length > 0 && <TaskSteps task={task} />}
       {closed ? (
         <div className="button-row">
           <button type="button" className="button primary" onClick={act(() => ticking.toggle(task))}>
@@ -58,6 +60,11 @@ export function TaskSheet({ task, b, ticking, onClose }: { task: Task; b: BoardS
             </button>
           </div>
           <div className="button-row">
+            {task.assign_mode === 'open' && (
+              <button type="button" className="button" onClick={act(() => ticking.take(task, task.taken_by === null))}>
+                {task.taken_by === null ? f.take : f.release}
+              </button>
+            )}
             <button type="button" className="button" onClick={act(() => ticking.ask({ task }))}>
               {f.forSomeone}
             </button>

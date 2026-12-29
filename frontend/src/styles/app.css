@@ -122,11 +122,21 @@ section > .label.mt-1:first-child { margin-top: var(--space-5); }
 .quick-options { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
 .quick-add-form .error { margin: var(--space-2) 0 0; }
 
+/* A choice as small as a chip: whose tasks are shown, how often a new one comes */
+.chip-select { width: auto; max-width: 100%; min-height: var(--tap); padding-block: 0; border-radius: var(--radius-pill); font-size: var(--text-sm); font-weight: 500; }
+.tabs-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.tabs-row .tabs-inline { margin-bottom: 0; }
+
+/* The steps of a task, and writing them */
+.steps { margin-bottom: var(--space-4); }
+.steps .check { min-height: var(--tap); align-items: center; }
+.steps .check:has(:checked) span { color: var(--muted); text-decoration: line-through; }
+
 /* The tiles of Today: what is done of the day, a piece per task */
 .tile .segments { gap: 4px; }
 .tile .segments > i { height: 0.5625rem; background: var(--off); }
 .tile .segments > i.on { background: linear-gradient(90deg, var(--mark-1), var(--mark-2)); background-attachment: local; }
-.tabs-inline + [role="tabpanel"] > .chips + .tiles, .away-notice + .tiles { margin-top: var(--space-4); }
+[role="tabpanel"] > .tiles { margin-top: var(--space-5); }
 
 /* Done today: a check where the leaf was, and a way to take it back */
 .done-mark { flex: none; display: grid; place-items: center; width: 2.75rem; color: var(--accent); }
@@ -136,7 +146,7 @@ section > .label.mt-1:first-child { margin-top: var(--space-5); }
 
 /* The sheet of a task: its date and rule, its note, what can be done */
 .sheet .button-row.main-action .button { flex: 1 1 100%; }
-.sheet .chips + .repeat-row { margin-top: var(--space-2); }
+.chips + .repeat-row { margin-top: var(--space-2); }
 .sheet .hint { margin-top: var(--space-2); }
 .check .hint { display: block; margin: 0; }
 .sheet .button-row + .button-row { margin-top: var(--space-2); }
@@ -150,7 +160,6 @@ section > .label.mt-1:first-child { margin-top: var(--space-5); }
 .free { margin: 0; padding: var(--space-1) 0; color: var(--muted); font-size: var(--text-sm); }
 .task.coming .title { font-weight: 500; }
 .task.coming .leaf { opacity: 0.75; }
-.tabs-inline + [role="tabpanel"] > .chips { margin-bottom: 0; }
 
 /* Suggestions: a chip says what and how often */
 .suggest-group + .suggest-group { margin-top: var(--space-3); }

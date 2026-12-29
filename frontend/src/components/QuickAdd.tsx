@@ -12,10 +12,12 @@ import { useFeedback } from './feedback-context';
 
 type When = 'today' | 'tomorrow' | 'someday';
 const WHEN: When[] = ['today', 'tomorrow', 'someday'];
+const REPEAT = ['once', 'day', 'week', 'month'] as const;
+type Repeat = (typeof REPEAT)[number];
 
 /**
  * One line on "Today": type, Enter, and the task is there, for today and for oneself. The
- * choices (another day, anyone, another list) only show once something is typed.
+ * choices (another day, how often, anyone, another list) only show once something is typed.
  */
 export function QuickAdd({ b }: { b: ReturnType<typeof useBoard> }) {
   const t = useT();
@@ -27,6 +29,7 @@ export function QuickAdd({ b }: { b: ReturnType<typeof useBoard> }) {
   const lists = (b.board?.lists ?? []).filter((list) => !list.archived);
   const [title, setTitle] = useState('');
   const [when, setWhen] = useState<When>('today');
+  const [repeat, setRepeat] = useState<Repeat>('once');
   const [mine, setMine] = useState(true);
   const [chosenList, setChosenList] = useState<number | null>(() => readQuickList(gid));
   // One key per line typed: Enter pressed again after a lost answer adds it once
@@ -40,12 +43,13 @@ export function QuickAdd({ b }: { b: ReturnType<typeof useBoard> }) {
     if (!text) return;
     const dueOn = when === 'someday' ? null : addDays(b.today, when === 'tomorrow' ? 1 : 0);
     quickAdd.mutate(
-      { listId, title: text, key: key.current, dueOn, assigneeId: mine ? me.id : null },
+      { listId, title: text, key: key.current, dueOn, repeat, assigneeId: mine ? me.id : null },
       {
         onSuccess: () => {
           key.current = newKey();
           setTitle('');
           setWhen('today');
+          setRepeat('once');
           setMine(true);
           writeQuickList(gid, listId);
           toast(t.lists.added(text));
@@ -78,10 +82,25 @@ export function QuickAdd({ b }: { b: ReturnType<typeof useBoard> }) {
         <div className="quick-options">
           <div className="chips" role="group" aria-label={q.when}>
             {WHEN.map((value) => (
-              <button key={value} type="button" className="chip" aria-pressed={when === value} onClick={() => setWhen(value)}>
+              <button key={value} type="button" className="chip" aria-pressed={when === value} disabled={value === 'someday' && repeat !== 'once'} onClick={() => setWhen(value)}>
                 {q[value]}
               </button>
             ))}
+            <select
+              className="chip-select"
+              aria-label={t.task.repeat}
+              value={repeat}
+              onChange={(e) => {
+                const chosen = e.target.value as Repeat;
+                setRepeat(chosen);
+                // What comes again needs a first day
+                if (chosen !== 'once' && when === 'someday') setWhen('today');
+              }}
+            >
+              {REPEAT.map((value) => (
+                <option key={value} value={value}>{t.task.freq[value]}</option>
+              ))}
+            </select>
           </div>
           <div className="chips" role="group" aria-label={q.who}>
             <button type="button" className="chip" aria-pressed={mine} onClick={() => setMine(true)}>

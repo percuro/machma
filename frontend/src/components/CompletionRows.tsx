@@ -19,10 +19,11 @@ export function CompletionRows({ completions, withTitle = true }: { completions:
   return (
     <ul className="list card">
       {completions.map((c) => {
+        const people = [c.done_by, ...c.done_with];
         const parts =
           c.kind === 'skipped'
             ? [d.skipped, when(c.done_on)]
-            : [name(c.done_by), when(c.done_on), ...(c.recorded_by !== null && c.recorded_by !== c.done_by ? [d.recordedBy(name(c.recorded_by))] : [])];
+            : [t.rule.list(people.map(name)), when(c.done_on), ...(c.recorded_by !== null && !people.includes(c.recorded_by) ? [d.recordedBy(name(c.recorded_by))] : [])];
         return (
           <li key={c.id} className="row">
             <div className="main">

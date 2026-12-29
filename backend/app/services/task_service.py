@@ -11,7 +11,7 @@ Who a task is for:
 - rotation: the members of task_rotation in their order, rotation_pos counts whose turn it is.
   Members who left are skipped. The turn passes on only when the person whose turn it was gets
   the credit (app.services.completion_service).
-- open: anyone.
+- open: anyone, until someone takes it (task_takes): then it is theirs for this one date.
 
 ``tasks.assignee_id`` keeps who it is for by the order alone; it is set again after every
 change and decides whom a change "gave" a task to. What is shown and who is reminded also
@@ -34,14 +34,17 @@ from sqlalchemy.orm import selectinload
 from app.errors import AppError
 from app.models.absence import Absence
 from app.models.task import (
+    ASSIGN_OPEN,
     ASSIGN_PERSON,
     ASSIGN_ROTATION,
     Completion,
     Task,
     TaskList,
     TaskRotation,
+    TaskStep,
+    TaskTake,
 )
-from app.schemas.tasks import ListCreate, ListUpdate, RuleWrite, TaskCreate, TaskUpdate
+from app.schemas.tasks import ListCreate, ListUpdate, RuleWrite, StepWrite, TaskCreate, TaskUpdate
 from app.services import audit_service, idempotency, recurrence
 from app.services.access import GroupContext
 from app.services.auth_service import utcnow
@@ -184,10 +187,19 @@ def turn_now(task: Task, presence: Presence) -> Turn | None:
     return Turn(*found) if found else None
 
 
+def taken_by(task: Task, presence: Presence) -> int | None:
+    """Who took a task that is open to anyone, for the date it stands at."""
+    if task.assign_mode != ASSIGN_OPEN or task.take is None or task.take.mark != task.mark:
+        return None
+    return task.take.user_id if task.take.user_id in presence.active else None
+
+
 def assignee_now(task: Task, presence: Presence) -> int | None:
-    """Who the task is for now: the person, whose turn it is, or None (anyone)."""
+    """Who the task is for now: the person, whose turn it is, who took it, or None (anyone)."""
     if task.assign_mode == ASSIGN_PERSON:
         return task.assignee_id if task.assignee_id in presence.active else None
+    if task.assign_mode == ASSIGN_OPEN:
+        return taken_by(task, presence)
     turn = turn_now(task, presence)
     return turn.user_id if turn else None
 
@@ -259,11 +271,13 @@ def task_read(task: Task, presence: Presence) -> dict:
         "closed": state.closed,
         "assign_mode": task.assign_mode,
         "assignee_id": assignee_now(task, presence),
+        "taken_by": taken_by(task, presence),
         "rotation": [row.user_id for row in task.rotation],
         "rotation_pos": task.rotation_pos,
         "status": status_,
         "overdue_days": overdue,
         "missed": presence.absences.missed(waits, rule, task.anchor_on, state, presence.today),
+        "steps": [{"id": step.id, "title": step.title, "done": step.done_mark == task.mark} for step in task.steps],
         "version": task.version,
     }
 
@@ -283,6 +297,7 @@ def completion_read(completion: Completion) -> dict:
         "done_on": completion.done_on,
         "done_at": completion.done_at,
         "done_by": completion.done_by,
+        "done_with": [partner.user_id for partner in completion.partners],
         "recorded_by": completion.recorded_by,
     }
 
@@ -408,7 +423,8 @@ def delete_list(ctx: GroupContext, list_id: int) -> None:
     """Deletes the list with its tasks; the log keeps what was done, under the list's old name."""
     task_list = get_list(ctx, list_id)
     task_ids = select(Task.id).where(Task.list_id == task_list.id)
-    ctx.db.execute(delete(TaskRotation).where(TaskRotation.task_id.in_(task_ids)))
+    for part in (TaskRotation, TaskTake, TaskStep):
+        ctx.db.execute(delete(part).where(part.task_id.in_(task_ids)))
     ctx.db.execute(delete(Task).where(Task.list_id == task_list.id))
     audit_service.record(ctx, "list", task_list.id, "delete", {"name": task_list.name})
     ctx.db.delete(task_list)
@@ -475,6 +491,24 @@ def _assign(
     task.assignee_id = effective_assignee(task, active) if mode != ASSIGN_PERSON else task.assignee_id
 
 
+def _set_steps(ctx: GroupContext, task: Task, steps: list[StepWrite]) -> list | None:
+    """The checklist as sent: a step the task has already keeps its tick, the others are new or go.
+    Returns the titles before and after, or None when nothing changed."""
+    known = {step.id: step for step in task.steps}
+    before = [(step.id, step.title) for step in task.steps]
+    if [(step.id, step.title) for step in steps] == before:
+        return None
+    kept = []
+    for position, data in enumerate(steps):
+        step = known.pop(data.id, None) if data.id is not None else None
+        if step is None:
+            step = TaskStep(group_id=ctx.group.id)
+        step.position, step.title = position, data.title
+        kept.append(step)
+    task.steps = kept
+    return [[title for _id, title in before], [step.title for step in steps]]
+
+
 def _start(task: Task, rule: Rule, anchor: date, due_on: date | None) -> None:
     """Set the rule and start the series on anchor (a one-off task: on due_on)."""
     task.freq, task.interval, task.weekdays = rule.freq, rule.interval, rule.weekdays
@@ -514,6 +548,7 @@ def create_task(
     _start(task, rule, data.anchor_on or today, data.due_on)
     ctx.db.add(task)
     _assign(ctx, task, active, data.assign_mode, data.assignee_id, data.rotation, data.next_user_id)
+    _set_steps(ctx, task, data.steps)
     ctx.db.flush()
     audit_service.record(ctx, "task", task.id, "create", {"title": task.title})
     given = newly_given(Assignment(), assignment_of(task, active), ctx.user.id)
@@ -555,6 +590,8 @@ def update_task(ctx: GroupContext, task_id: int, data: TaskUpdate, today: date) 
             ctx, task, active, data.assign_mode or task.assign_mode, data.assignee_id, data.rotation, data.next_user_id
         )
         changes["assign_mode"] = task.assign_mode
+    if data.steps is not None and (titles := _set_steps(ctx, task, data.steps)) is not None:
+        changes["steps"] = titles
     given = newly_given(before, assignment_of(task, active), ctx.user.id)
     task.version += 1
     audit_service.record(ctx, "task", task.id, "update", changes or None)

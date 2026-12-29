@@ -26,6 +26,8 @@ export function task(change: Partial<Task> = {}): Task {
     version: 4,
     resume_on: null,
     rest: null,
+    taken_by: null,
+    steps: [],
     ...change,
   };
   return {

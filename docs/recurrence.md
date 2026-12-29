@@ -50,6 +50,14 @@ What follows from it:
 - **Postponed past the next date,** the two run together the same way: done on the postponed day, the next date is the first after it.
 - A **one-off task** is closed when done; it cannot be skipped. It can be opened again.
 
+## Taking a task on, steps, and doing it together
+
+What belongs to one date of a task goes with that date. Who took on a task open to anyone, and which steps are ticked, is kept with a mark of the date it was for (the regular date and the day it was last done). When the task is done or skipped the mark no longer fits: it is open to anyone again and its steps are open, without anything being reset. Undo brings both back. Postponing keeps them, since it is still the same date. The last step does not tick off the task.
+
+Done together is one entry that counts for each person named. In turns, the turn passes when the person whose turn it was is among them.
+
+**Starting afresh** moves what is overdue to the next days, as postponing does: nothing counts as done, and a fixed rule keeps its rhythm. The app works out the days, at most three tasks a day for each person including what is due there anyway, those waiting longest first, and no fixed task on or after its next regular date.
+
 ## Taking turns
 
 A task in turns keeps whose turn it is (`rotation_pos`, counted on in the order of the task). The turn only passes on when the person whose turn it was is the one who gets the credit, also when someone ticks it off for them (a parent for a child). Done by someone else for themselves, the same person stays on. Skipping never passes the turn on.
