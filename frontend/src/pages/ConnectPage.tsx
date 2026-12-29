@@ -106,7 +106,7 @@ export function ConnectPage() {
         <p className="subtle small m-0">{c.notMore}</p>
         {confirm.isError && <p className="error m-0" role="alert">{isGone(confirm.error) ? c.expiredButHere : errorText(confirm.error)}</p>}
         <div className="button-row">
-          <button type="button" className="button primary" onClick={() => mutate(request)} disabled={confirm.isPending || confirm.isSuccess}>
+          <button type="button" className="button primary" onClick={() => mutate({ ...request, scopes: asked })} disabled={confirm.isPending || confirm.isSuccess}>
             {request.invite ? c.joinSubmit : c.confirm}
           </button>
           <button type="button" className="button quiet" onClick={decline} disabled={confirm.isPending}>{t.common.cancel}</button>

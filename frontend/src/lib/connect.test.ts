@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterProvider, declinedUrl, readConnectRequest } from './connect';
+import { afterProvider, agreedTo, declinedUrl, readConnectRequest } from './connect';
 
 const state = 's'.repeat(24);
 const code_challenge = 'c'.repeat(43);
@@ -55,6 +55,14 @@ describe('afterProvider', () => {
     expect(afterProvider(kept, '/g/7', 1_000_000 + 11 * 60_000)).toBeNull();
     expect(afterProvider(kept, '/g/7/today', 1_060_000)).toBeNull();
     expect(afterProvider(kept, '/profile', 1_060_000)).toBeNull();
+  });
+});
+
+describe('agreedTo', () => {
+  it('goes on with what the page named, and nothing else', () => {
+    const request = { state, code_challenge, scopes: ['read', 'invite'], invite: 'i'.repeat(43) };
+    expect(agreedTo(request, ['read'], null, 5)).toEqual({ ...request, scopes: ['read'], agreed: 5 });
+    expect(agreedTo(request, ['read'], 7, 5).group_id).toBe(7);
   });
 });
 

@@ -10,7 +10,7 @@ import { ME_KEY } from '../hooks/useMe';
 import { useMeta } from '../hooks/useMeta';
 import { useI18n, useT } from '../i18n';
 import { apiFetch, errorText } from '../lib/api';
-import { connectRequest, declinedUrl, dropConnectRequest, keepConnectRequest, type ConnectRequest } from '../lib/connect';
+import { agreedTo, connectRequest, declinedUrl, dropConnectRequest, keepConnectRequest, type ConnectRequest } from '../lib/connect';
 import { callbackErrorText } from '../lib/oidc';
 import type { InvitationInfo } from '../lib/types';
 import { LoginPage } from './LoginPage';
@@ -73,6 +73,7 @@ function NewAccount({ request, home, group, onHaveAccount }: {
   const passwords = meta.data?.password_login !== false;
   // Whoever comes from the overview through the provider needs no password here either
   const [withPassword, setWithPassword] = useState(!oidc);
+  const scopes = request.scopes.filter((scope) => scope in c.may && scope !== 'invite');
   const accept = useMutation({
     mutationFn: () =>
       apiFetch<{ group_id: number | null }>('/v1/invites/accept', {
@@ -80,7 +81,7 @@ function NewAccount({ request, home, group, onHaveAccount }: {
         body: JSON.stringify({ token: request.invite, ...form.body(), locale: lang }),
       }),
     onSuccess: async ({ group_id }) => {
-      keepConnectRequest({ ...request, agreed: Date.now(), group_id: group_id ?? undefined });
+      keepConnectRequest(agreedTo(request, scopes, group_id));
       // Signed in now: the frame shows ConnectPage, which confirms
       await queryClient.invalidateQueries({ queryKey: ME_KEY });
     },
@@ -95,7 +96,7 @@ function NewAccount({ request, home, group, onHaveAccount }: {
       setNamed(false);
       return null;
     }
-    keepConnectRequest({ ...request, agreed: Date.now() });
+    keepConnectRequest(agreedTo(request, scopes));
     const { username, display_name } = form.body();
     return { token: request.invite, username, display_name, locale: lang };
   };
@@ -110,7 +111,7 @@ function NewAccount({ request, home, group, onHaveAccount }: {
       <form className="card login" onSubmit={onSubmit}>
         <h1>{group ? t.invite.titleFor(group) : c.title}</h1>
         <p className="m-0">{c.joinIntro(new URL(home).host)}</p>
-        <ul className="m-0">{request.scopes.filter((scope) => scope in c.may && scope !== 'invite').map((scope) => <li key={scope}>{c.may[scope]}</li>)}</ul>
+        <ul className="m-0">{scopes.map((scope) => <li key={scope}>{c.may[scope]}</li>)}</ul>
         {named && (
           <p className="m-0">
             {c.joinAs(form.values.display_name, form.values.username)}{' '}

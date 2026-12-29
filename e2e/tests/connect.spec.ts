@@ -203,4 +203,13 @@ test.describe('somebody the overview invited', () => {
     expect(await own.collect(then.get('code'), late.verifier)).toMatchObject({ group_id: own.group.id, account: 'Ben' });
     await context.close();
   });
+
+  test('gets no more than the page said, also with an account that may invite', async ({ page, request, baseURL }) => {
+    const { invite, collect } = await invited(page, request, baseURL);
+    const asked = ask('read,tick,invite');
+    await page.goto(`${asked.address}&invite=${invite}`);
+    await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(2);
+    const back = await wayBack(page, () => page.getByRole('button', { name: 'Beitreten und verbinden' }).click());
+    expect((await collect(back.get('code'), asked.verifier)).scopes).toEqual(['read', 'tick']);
+  });
 });

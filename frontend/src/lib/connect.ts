@@ -83,6 +83,14 @@ export function keepConnectRequest(request: ConnectRequest): void {
   storage(() => window.sessionStorage.setItem(KEY, JSON.stringify(request)));
 }
 
+/**
+ * Agreed to on the page that makes the account, with the scopes it named. Only these go on: it can
+ * turn out that the person has an account that may do more, and nobody said that to them.
+ */
+export function agreedTo(request: ConnectRequest, scopes: string[], group_id?: number | null, now = Date.now()): ConnectRequest {
+  return { ...request, scopes, agreed: now, group_id: group_id ?? undefined };
+}
+
 /** What the app's server gets of it. */
 export function connectBody({ state, code_challenge, scopes }: ConnectRequest) {
   return { state, code_challenge, scopes };
