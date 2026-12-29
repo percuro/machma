@@ -143,6 +143,8 @@ curl -X POST https://chores.example.org/api/v1/connect/invitations -H "Authoriza
 # 201 {"token": "…", "expires_at": "2026-12-29T10:30:00"}
 ```
 
+   If they need another one (the half hour is over, or they broke off), send the earlier link along: `{"instead_of": "<token>"}`. That one stops working, so nobody ever holds two. If somebody already came in with it, there is no other one: the answer is 409 `invite_used`, and they come to `/connect` without a link and log in.
+
 3. It opens `/connect` for them as above, with `&invite=<token>` and, if it likes, `&name=…&username=…` as suggestions. machma shows one page: which household, what the start page may do, and one button that makes the account (with the login provider or a password), joins and connects. Somebody with an account joins with that one.
 
 At most 20 links a day for each key. It stops working as soon as the owner of the key is no admin of the household any more, or the key is revoked; what it made stands in the security log.
@@ -180,6 +182,7 @@ Errors come as `{"detail": {"code": "…", "params": {…}, "message": "…"}}`.
 | 404 | `task_not_found` | There is no such task (any more) |
 | 409 | `changed_elsewhere` | The task is not due on this day (any more): read the day again |
 | 409 | `not_due_yet` | The task is due later |
+| 409 | `invite_used` | `POST /connect/invitations`: somebody already came in with the link that should be replaced |
 | 409 | `undo_too_late` | The task changed since the tick, or the tick was not made today |
 | 422 | `connect_nothing_known` | None of the scopes asked for exists here |
 | 422 | `person_missing` | Anyone can do the task: send `done_by` |

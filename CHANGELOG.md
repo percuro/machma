@@ -19,6 +19,8 @@
 - **What stays until 2.0** is written down in [docs/api.md](docs/api.md#stability): what a key can read and tick off, how a start page connects, the settings, the data.
 - For other apps: `/today` and `/days` say with `mine` whether a task is for the person whose key asks, a task has `taken_by` and `steps`, an entry of the log `done_with`; creating, changing and ticking off take `steps` and `done_with`. See [docs/api.md](docs/api.md#tasks).
 - Database migration 0004: three new tables for who took a task on, the steps, and who did something together. Nothing that is there is changed. **Going back to 0.1.0-rc.13** needs the backup made before the update.
+- Fixed: an admin who was removed from a household and came back with a link was an admin again. Now they are an ordinary member, and an admin decides about the rest.
+- Fixed: when somebody else logs in on a shared device, the notifications of the person before no longer arrive there.
 
 ## 0.1.0-rc.13 (2026-12-28)
 
