@@ -1,7 +1,7 @@
 """The promise to other apps: the stable API (app/api/contract.py) stays compatible with the baseline.
 
-The baseline tests/fixtures/openapi-0.1.json is written with scripts/openapi_stable.py. It may be
-rewritten until 0.1.0, the first release, is published; from then on it stays. If this test fails,
+The baseline tests/fixtures/openapi-1.0.json is written with scripts/openapi_stable.py. It may be
+rewritten until 1.0.0 is published; from then on it stays. If this test fails,
 the change breaks a start page, a script or a home automation: make it additive instead (a new
 optional field, a new operation).
 """
@@ -23,7 +23,7 @@ from app.api.contract import (
 from app.main import app
 from app.services.token_service import TOKEN_ROUTES
 
-BASELINE = Path(__file__).parent / "fixtures" / "openapi-0.1.json"
+BASELINE = Path(__file__).parent / "fixtures" / "openapi-1.0.json"
 ROOT = Path(__file__).resolve().parents[2]
 TODAY = "/v1/groups/{group_id}/today"
 

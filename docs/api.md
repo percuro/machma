@@ -141,7 +141,19 @@ At most 20 links a day for each key. It stops working as soon as the owner of th
 
 ## Stability
 
-`GET /health`, `GET …/today`, `GET …/days`, `PUT` and `DELETE …/ticks/{date}`, `GET …/tasks.ics`, the addresses of **tasks**, `POST` and `DELETE /connect/token` and `POST /connect/invitations` are stable: fields are only added, never removed or changed, and a test compares them with the first release on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
+From 1.0 on, machma follows [Semantic Versioning](https://semver.org/) for everything you can build on. **Stable until 2.0** are:
+
+- **The API you can reach with a key:** `GET …/today` and `…/days`, `PUT` and `DELETE …/ticks/{date}`, `GET …/tasks.ics` and the addresses of **tasks** ([what a key may do](#creating-a-key)), how [vorzimma is connected](#connecting-vorzimma) and lets others in (`POST` and `DELETE /api/v1/connect/token`, `POST /api/v1/connect/invitations`), and `GET /api/health`. They are marked `x-stability: stable` in the API description.
+- **The error format and the codes** [below](#errors).
+- **The settings** in [configuration](configuration.md): names, meaning and defaults.
+- **The export of a household:** the JSON document names its format, `household-export/1`, and only gets new fields.
+- **The data volume:** every 1.x starts on the data of an earlier one, also of a 0.1.0-rc, and migrates it.
+
+Within 1.x nothing of this is removed or renamed, no request field becomes required, no limit becomes stricter and no field that always had a value becomes null. What may be added: operations, optional request fields, response fields, error codes and values of an enum (another scope of a key, for example). So **ignore fields and values you do not know** instead of failing on them. A test in every build compares the stable API with the one of 1.0.0.
+
+**Internal** are all other operations under `/api/v1`. They serve the web app and may change in any release; a key cannot reach them.
+
+**Not part of the promise** are the texts for people (`message`).
 
 ## Errors
 

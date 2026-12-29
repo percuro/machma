@@ -76,7 +76,7 @@ test('the daily reminder can include what is due for a member without a login', 
   const settings = async () => (await (await bea.context.request.get(`${base}/api/v1/account/notifications`)).json()).settings;
 
   await bea.page.goto('/profile');
-  await openSetting(bea.page, /^Benachrichtigungen/);
+  await openSetting(bea.page, /^Mitteilungen/);
   const reminders = bea.page.getByRole('group', { name: 'Welche Erinnerungen' });
   const forEmma = reminders.getByLabel('Auch was für Emma fällig ist');
   await expect(forEmma).not.toBeChecked();
