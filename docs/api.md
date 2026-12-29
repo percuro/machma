@@ -46,7 +46,7 @@ The household's number is in the address of the app (`/g/1/…`).
 }
 ```
 
-`turn_name` is whom the task is for now: the person it is assigned to, or whose turn it is when the household takes turns; `null` when anyone can do it. `mine` (from 1.0.0-rc.1) says whether that is the person whose key asks. `done` counts the tasks ticked off on that day.
+`turn_name` is whom the task is for now: the person it is assigned to, or whose turn it is when the household takes turns; `null` when anyone can do it. `mine` (from 1.0.0) says whether that is the person whose key asks. `done` counts the tasks ticked off on that day.
 
 From 0.1.0-rc.8: `id` is the number of the task, for a link to its page in the app (`/g/<household>/tasks/<id>`). `week` is the week of the asked day, Monday to Sunday: `done` is what was ticked off in it so far, `total` is that and what is still due by its Sunday, overdue tasks included. A task that repeats counts once, with its next date; what is paused or rests because of an absence beyond the week is left out, and so is what was skipped.
 
@@ -96,9 +96,9 @@ A key with **read** created before this release can read it as well.
 
 With **tasks**, which only a connected start page gets. The fields are in the API description of your instance; what the app keeps together with them:
 
-- `assignee_id` is whom the task is for now, `null` when anyone can do it. From 1.0.0-rc.1, `taken_by` names the person who took on a task open to anyone, for this date only; `assignee_id` then names them too. Taking on is done in the app.
-- `steps` (from 1.0.0-rc.1) are lines within a task: `{"id", "title", "done"}`. `POST …/tasks` takes `steps: [{"title"}]`, at most 20. `PATCH …/tasks/{task}` takes the whole new list; a step sent with its `id` keeps its tick, a missing one goes, and without the field nothing changes. They are ticked in the app and are open again when the task comes back.
-- `POST …/tasks/{task}/done` takes `done_with` (from 1.0.0-rc.1), further people it counts for besides `done_by`. It stays one entry; `done_with` is in it.
+- `assignee_id` is whom the task is for now, `null` when anyone can do it. From 1.0.0, `taken_by` names the person who took on a task open to anyone, for this date only; `assignee_id` then names them too. Taking on is done in the app.
+- `steps` (from 1.0.0) are lines within a task: `{"id", "title", "done"}`. `POST …/tasks` takes `steps: [{"title"}]`, at most 20. `PATCH …/tasks/{task}` takes the whole new list; a step sent with its `id` keeps its tick, a missing one goes, and without the field nothing changes. They are ticked in the app and are open again when the task comes back.
+- `POST …/tasks/{task}/done` takes `done_with` (from 1.0.0), further people it counts for besides `done_by`. It stays one entry; `done_with` is in it.
 
 ## The tasks as a calendar
 
@@ -133,7 +133,7 @@ A wrong secret uses the code up. Scopes this version does not know are left out,
 
 ### Inviting somebody from there
 
-From 1.0.0-rc.1. An admin of a household can let the start page bring others into it: then one invitation, made there, is enough for all the apps of the household.
+From 1.0.0. An admin of a household can let the start page bring others into it: then one invitation, made there, is enough for all the apps of the household.
 
 1. The start page also asks for `invite`. machma says so in words, and only to an admin of the household chosen; for everybody else the scope is left out of the answer. A key made by hand never has it.
 2. When the invited person gets to machma, the start page's server fetches a one-time link for them with the admin's key. It leads into the household of the key, as a member, and is valid for half an hour:
